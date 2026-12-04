@@ -259,7 +259,8 @@ const TK='einsatzdoku_tok',RU=location.origin+location.pathname,SC='openid profi
 const tokG=()=>{try{return JSON.parse(LS.getItem(TK))||{}}catch(e){return{}}},tokS=t=>{if(LS)LS.setItem(TK,JSON.stringify(t))};
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const AU=()=>`https://login.microsoftonline.com/${encodeURIComponent(D.sp.tid)}/oauth2/v2.0/`;
-const pf=p=>p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+// Pfad relativ zur Dokumentbibliothek; vorangestellte Bibliotheksnamen oder kopierte SharePoint-Links werden abgeschnitten
+const pf=p=>decodeURIComponent(p.replace(/\?.*$/,'')).replace(/^.*?\/?(Freigegebene Dokumente|Shared Documents|Dokumente|Documents)\//i,'').split('/').filter(Boolean).map(encodeURIComponent).join('/');
 function spStat(){const t=tokG(),w=D.ar.filter(a=>!a.hoch).length;
  return (t.rt?`Angemeldet${t.wer?' als <b>'+h(t.wer)+'</b>':''}`:'<b>Nicht angemeldet</b>')+(w?` · ${w} Bericht${w>1?'e warten':' wartet'} auf Upload`:' · alle Berichte abgelegt')+(D.sp.msg?`<br>Letzter Abgleich ${fd(D.sp.zeit)}: ${h(D.sp.msg)}`:'')}
 async function spLogin(){if(!crypto.subtle)return alert('Anmeldung nur über HTTPS möglich.');
@@ -280,21 +281,21 @@ async function spCode(){const q=new URLSearchParams(location.search);if(!q.has('
 async function tok(){const t=tokG();if(t.at&&Date.now()<t.ex)return t.at;if(!t.rt)return null;
  try{return await tokPost({grant_type:'refresh_token',refresh_token:t.rt},t.wer)}catch(e){if(e.code)tokS({wer:t.wer});if(e.code)return null;throw e}}
 async function gf(at,u,o={}){const r=await fetch(GR+u,{...o,headers:{Authorization:'Bearer '+at,...(o.headers||{})}});
- if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error.message}catch(e){}throw new Error(m)}return r.status==204?null:r.json()}
+ if(!r.ok){let m='HTTP '+r.status;try{const e=(await r.json()).error;m=e.code=='itemNotFound'||r.status==404?'nicht gefunden':e.code=='accessDenied'||r.status==403?'kein Zugriff':e.message}catch(e){}throw new Error(m)}return r.status==204?null:r.json()}
 // Laufwerk: Dokumentbibliothek der SharePoint-Website oder eigenes OneDrive
 async function drv(at){if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
  D.sp.sid=(await gf(at,`/sites/${u.hostname}${m?':'+decodeURIComponent(m[0]):''}`)).id;sp()}return`/sites/${D.sp.sid}/drive`}
 let SY=0;
 async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
- SY=1;const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
+ SY=1;let sch='Anmelden';const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
  try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
-  const d=await drv(at);let n=0,m='';
-  for(const s of D.ar.filter(a=>!a.hoch)){await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'text/html'},body:dok(s)});s.hoch=new Date().toISOString();n++;sp()}
-  if(D.sp.stamm){const it=await gf(at,`${d}/root:/${pf(D.sp.stamm)}`),j=await(await fetch(it['@microsoft.graph.downloadUrl'])).json(),x=stImp(j);
+  sch='Suchen der SharePoint-Website';const d=await drv(at);let n=0,m='';
+  for(const s of D.ar.filter(a=>!a.hoch)){sch=`Ablegen von „${D.sp.ziel}/${dn(s)}“`;await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'text/html'},body:dok(s)});s.hoch=new Date().toISOString();n++;sp()}
+  if(D.sp.stamm){sch=`Laden der Stammdaten-Datei „${D.sp.stamm}“`;const it=await gf(at,`${d}/root:/${pf(D.sp.stamm)}`),j=await(await fetch(it['@microsoft.graph.downloadUrl'])).json(),x=stImp(j);
    if(!x)throw new Error('Stammdaten-Datei hat ein unbekanntes Format');if(x[0]||x[1])m=`, ${x[0]} neue Kräfte, ${x[1]} neue Fahrzeuge`}
-  if(D.sp.sich){await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
+  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
   set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
- catch(e){set('Fehler – '+e.message);if(!still)toast('SharePoint: '+e.message)}
+ catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
 addEventListener('online',()=>sync(1));
 
