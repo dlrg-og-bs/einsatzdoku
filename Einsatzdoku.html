@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=JSON.parse(LS&&LS.getItem(K)||'null')||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};
-const SPD=()=>({tid:'',cid:'',site:'',stamm:'',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();
+const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}
 const sp=()=>{if(LS)try{LS.setItem(K,JSON.stringify(D))}catch(e){alert('Speichern fehlgeschlagen: '+e.message)}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -90,11 +90,12 @@ function rH(){const E=D.e,o=D.st.org.replace(/ e\.\s?V\.?$/,''),m=o.match(/^(DLR
  <div class="kach">${kach(`if(!D.e){D.e=neu();sp()}V='e';r()`,'c1','einsatz',E?'Laufender Einsatz':'Neuer Einsatz',E?'1':'')}${kach(`V='a';r()`,'c2','archiv','Archiv',D.ar.length||'')}${kach(`V='s';r()`,'c3','team','Kräfte & Fahrzeuge')}${kach(`V='d';r()`,'c4','sich','Sicherung & SharePoint')}</div>
  <div class="sec">${E?'Laufender Einsatz':'Einsatzbereit'}</div>
  <div class="k">${E?`<h2>${E.nr?'Einsatz '+h(E.nr):'Einsatz ohne Nummer'}</h2><p style="margin:0 0 14px">Alarmiert ${fd(E.alarm)}${E.ort?' · '+h(E.ort):''}<br><span class="hin">${Object.keys(E.kr).length} Kräfte · ${E.fz.length} Fahrzeuge · ${E.log.length} Lagemeldungen</span></p><button class="b p w" onclick="V='e';r()">Einsatz fortsetzen</button>`
-  :`<h2>Was kommt als nächstes?</h2><p style="margin:0 0 14px">Bei Alarmierung einen neuen Einsatz anlegen. Kräfte, Fahrzeuge, Lage und Abschlussmeldung werden fortlaufend gespeichert.${!D.st.kr.length?'<br><span class="hin">Tipp: Zuerst unter <b>Kräfte &amp; Fahrzeuge</b> die Stammdaten hinterlegen.</span>':''}</p><button class="b p w" onclick="D.e=neu();sp();V='e';r()">Neuen Einsatz anlegen</button>`}</div>
+  :`<h2>Was kommt als nächstes?</h2><p style="margin:0 0 14px">Bei Alarmierung einen neuen Einsatz anlegen. Kräfte, Fahrzeuge, Lage und Abschlussmeldung werden fortlaufend gespeichert.${!KR().length?'<br><span class="hin">Tipp: Zuerst unter <b>Kräfte &amp; Fahrzeuge</b> die Stammdaten hinterlegen.</span>':''}</p><button class="b p w" onclick="D.e=neu();sp();V='e';r()">Neuen Einsatz anlegen</button>`}</div>
  ${D.sp.cid?`<div class="k"><h2>SharePoint</h2><p style="margin:0 0 12px">${spStat()}</p>${tokG().rt?`<button class="b w" onclick="sync()">Jetzt synchronisieren</button>`:`<button class="b w" onclick="spLogin()">Bei Microsoft anmelden</button>`}</div>`:''}
  ${!D.st.gesichert&&D.ar.length||D.st.gesichert&&Date.now()-new Date(D.st.gesichert)>30*864e5?`<div class="k"><h2>Datensicherung</h2><p style="margin:0 0 12px">Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p><button class="b w" onclick="V='d';r()">Jetzt sichern</button></div>`:''}`}
 
 // ---- Einsatz ----
+const KR=()=>D.st.kr.filter(k=>!k.del),FZ=()=>D.st.fz.filter(f=>!f.del),ZT=()=>new Date().toISOString();
 const krN=id=>D.st.kr.find(k=>k.id==id)||{name:'(gelöscht)'},fzN=id=>D.st.fz.find(f=>f.id==id)||{name:'(gelöscht)'};
 function rE(){
  const E=D.e;
@@ -106,17 +107,17 @@ function rE(){
   <div class="req"><label>Alarmierung (Datum/Uhrzeit)</label><input type="datetime-local" data-f="alarm" value="${h(E.alarm)}"></div>
   <div class="req" style="grid-column:1/-1"><label>Einsatzort</label><div class="zl" style="flex-wrap:nowrap"><input data-f="ort" value="${h(E.ort)}" placeholder="Adresse / Gewässer / Abschnitt"><button class="b" onclick="gps()" title="Standort übernehmen">GPS</button></div></div>
   <div><label>Einsatzstichwort</label><input data-f="stw" value="${h(E.stw)}" placeholder="z. B. Person im Wasser"></div>
-  <div class="req"><label>Gruppenführer</label><select data-f="gf" onchange="gfW(this.value)"><option value="">– wählen –</option>${D.st.kr.map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</select></div>
+  <div class="req"><label>Gruppenführer</label><select data-f="gf" onchange="gfW(this.value)"><option value="">– wählen –</option>${KR().map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</select></div>
   <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
  </div></div>
 
  <div class="k"><h2>Fahrzeuge <small>${E.fz.length} gewählt – antippen zum Wählen</small></h2>
-  ${D.st.fz.length?`<div class="kac">${D.st.fz.map(f=>`<button class="ka ${E.fz.includes(f.id)?'an':''}" onclick="tFz('${f.id}')"><b>${h(f.name)}</b><span>${h([f.funk,f.kz].filter(Boolean).join(' · '))||'&nbsp;'}</span></button>`).join('')}</div>`:'<div class="leer">Keine Fahrzeuge in den Stammdaten.</div>'}
+  ${FZ().length?`<div class="kac">${FZ().map(f=>`<button class="ka ${E.fz.includes(f.id)?'an':''}" onclick="tFz('${f.id}')"><b>${h(f.name)}</b><span>${h([f.funk,f.kz].filter(Boolean).join(' · '))||'&nbsp;'}</span></button>`).join('')}</div>`:'<div class="leer">Keine Fahrzeuge in den Stammdaten.</div>'}
  </div>
 
  <div class="k"><h2>Einsatzkräfte im Dienst <small>${krA.length} Kräfte – antippen zum Wählen</small></h2>
   <input id="ks" placeholder="Suchen …" oninput="kf(this.value)" style="margin-bottom:8px">
-  ${D.st.kr.length?`<div class="kac" id="kac">${[...D.st.kr].sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Gruppenführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
+  ${KR().length?`<div class="kac" id="kac">${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Gruppenführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
   ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><table>${krA.map(id=>`<tr><td>${h(krN(id).name)}</td><td style="width:45%"><select onchange="D.e.kr['${id}'].fz=this.value;sp()"><option value="">–</option>${fzO.replace(`value="${E.kr[id].fz}"`,`value="${E.kr[id].fz}" selected`)}</select></td></tr>`).join('')}</table>`:''}
  </div>
 
@@ -214,8 +215,8 @@ function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2
 function rD(){$('#m').innerHTML=`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen nur in dieser App auf diesem iPad. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das iPad angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
-  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Stammdaten-Datei (optional)','z. B. Einsatzdoku/daten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte']]
-   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}sp()"></div>`).join('')}
+  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte']]
+   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
   <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>`}
@@ -228,29 +229,39 @@ function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.p
 // Stammdaten übernehmen (neue Namen ergänzen, vorhandene bleiben): daten.json der Einheitsqualifikation
 // (personen, fahrzeugBestand) oder Liste im App-Format ({kr:[{name,quali}],fz:[{name,funk,kz}]}). Ergebnis [neue Kräfte, neue Fahrzeuge] oder null.
 function stImp(j){const P=j.personen||j.kr,F=j.fahrzeugBestand||j.fz;if(!P&&!F)return null;let n=0,m=0;
- (P||[]).forEach(p=>{const k=p.name&&D.st.kr.find(k=>k.name==p.name);if(!p.name)return;if(!k){D.st.kr.push({id:uid(),name:p.name,quali:p.quali||''});n++}else if(p.quali&&!k.quali)k.quali=p.quali});
- (F||[]).forEach(f=>{if(f.name&&!D.st.fz.some(x=>x.name==f.name)){D.st.fz.push({id:uid(),name:f.name,funk:f.funk||'',kz:f.kz||''});m++}});
+ (P||[]).forEach(p=>{const k=p.name&&D.st.kr.find(k=>k.name==p.name);if(!p.name)return;if(!k){D.st.kr.push({id:uid(),name:p.name,quali:p.quali||'',t:ZT()});n++}else if(p.quali&&!k.quali&&!k.del){k.quali=p.quali;k.t=ZT()}});
+ (F||[]).forEach(f=>{if(f.name&&!D.st.fz.some(x=>x.name==f.name)){D.st.fz.push({id:uid(),name:f.name,funk:f.funk||'',kz:f.kz||'',t:ZT()});m++}});
+ if(n||m)stG();
  return[n,m]}
 
 // ---- Stammdaten ----
 function rS(){const S=D.st;
  $('#m').innerHTML=`<div class="k"><h2>Allgemein</h2><div class="g">
-  <div><label>Organisation (Kopf des Berichts)</label><input value="${h(S.org)}" oninput="D.st.org=this.value;sp()"></div>
-  <div><label>E-Mail-Adresse für Einsatzberichte</label><input type="email" value="${h(S.mail)}" oninput="D.st.mail=this.value;sp()" placeholder="einsatz@…"></div></div></div>
- <div class="k"><h2>Einsatzkräfte <small>${S.kr.length}</small></h2>
+  <div><label>Organisation (Kopf des Berichts)</label><input value="${h(S.org)}" oninput="D.st.org=this.value;D.st.ta=ZT();sp();stG()"></div>
+  <div><label>E-Mail-Adresse für Einsatzberichte</label><input type="email" value="${h(S.mail)}" oninput="D.st.mail=this.value;D.st.ta=ZT();sp();stG()" placeholder="einsatz@…"></div></div></div>
+ <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2>
   <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div><label>Qualifikation (optional)</label><input id="kq" placeholder="z. B. GF, BF, RS"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
-  <table>${[...S.kr].sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td><input value="${h(k.quali||'')}" placeholder="Qualifikation" onchange="krSet('${k.id}','quali',this.value)"></td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
- <div class="k"><h2>Fahrzeuge <small>${S.fz.length}</small></h2>
+  <table>${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td><input value="${h(k.quali||'')}" placeholder="Qualifikation" onchange="krSet('${k.id}','quali',this.value)"></td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="k"><h2>Fahrzeuge <small>${FZ().length}</small></h2>
   <div class="g" style="margin-bottom:10px"><div><label>Bezeichnung</label><input id="fn" placeholder="z. B. GW WR Braunschweig"></div><div><label>Funkrufname</label><input id="ff"></div><div><label>Kennzeichen</label><input id="fk"></div><div style="align-self:end"><button class="b p" onclick="fzAdd()">Hinzufügen</button></div></div>
-  <table>${S.fz.map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
+  <table>${FZ().map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
  <div class="k"><h2>Import</h2><p class="hin">Einsatzkräfte und Fahrzeuge aus der <code>daten.json</code> der Einheitsqualifikation übernehmen (vorhandene Namen werden übersprungen) – oder eine Sicherung dieser App einspielen.</p>
   <label class="b" style="display:inline-flex;align-items:center;color:var(--t);font-size:inherit">JSON-Datei wählen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div>`}
-function krAdd(){const n=$('#kn').value.trim();if(!n)return;D.st.kr.push({id:uid(),name:n,quali:$('#kq').value.trim()});sp();rS();$('#kn').focus()}
-function fzAdd(){const n=$('#fn').value.trim();if(!n)return;D.st.fz.push({id:uid(),name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim()});sp();rS()}
-function krSet(id,k,v){D.st.kr.find(x=>x.id==id)[k]=v.trim();sp()}
-function fzSet(id,k,v){D.st.fz.find(x=>x.id==id)[k]=v.trim();sp()}
+// Stammdaten ändern: Zeitstempel t je Eintrag; Löschen/Umbenennen hinterlässt Löschvermerk (del), damit es andere Geräte übernehmen
+function stNeu(L,o){const v=L.find(x=>x.name.toLowerCase()==o.name.toLowerCase());if(v&&!v.del)return alert(`„${o.name}“ gibt es schon.`),0;
+ if(v)Object.assign(v,o,{del:0,t:ZT()});else L.push({id:uid(),...o,t:ZT()});sp();stG();return 1}
+function krAdd(){const n=$('#kn').value.trim();if(!n)return;if(stNeu(D.st.kr,{name:n,quali:$('#kq').value.trim()})){rS();$('#kn').focus()}}
+function fzAdd(){const n=$('#fn').value.trim();if(!n)return;if(stNeu(D.st.fz,{name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim()}))rS()}
+function stSet(t,id,k,v){const L=D.st[t],o=L.find(x=>x.id==id);v=v.trim();if(o[k]==v)return;
+ if(k=='name'){if(!v||L.some(x=>x!=o&&!x.del&&x.name.toLowerCase()==v.toLowerCase())){alert(v?`„${v}“ gibt es schon.`:'Name darf nicht leer sein.');return rS()}
+  const a=L.find(x=>x!=o&&x.name.toLowerCase()==o.name.toLowerCase());if(!a)L.push({id:uid(),name:o.name,del:1,t:ZT()});else Object.assign(a,{del:1,t:ZT()});
+  const b=L.findIndex(x=>x!=o&&x.del&&x.name.toLowerCase()==v.toLowerCase());if(b>=0)L.splice(b,1)}
+ o[k]=v;o.t=ZT();sp();stG()}
+function krSet(id,k,v){stSet('kr',id,k,v)}
+function fzSet(id,k,v){stSet('fz',id,k,v)}
 function del(t,id){const o=D.st[t].find(x=>x.id==id);if(D.e&&(t=='kr'?D.e.kr[id]:D.e.fz.includes(id)))return alert('Wird im laufenden Einsatz verwendet – dort zuerst abwählen.');
- if(confirm(`„${o.name}“ löschen?`)){D.st[t]=D.st[t].filter(x=>x.id!=id);sp();rS()}}
+ if(confirm(`„${o.name}“ löschen?`+(D.sp.cid?'\nDas Löschen wird auch auf die anderen Geräte übertragen.':''))){o.del=1;o.t=ZT();sp();stG();rS()}}
+let stT;const stG=()=>{clearTimeout(stT);stT=setTimeout(()=>sync(1),3000)};
 
 // ---- SharePoint / OneDrive über Microsoft Graph ----
 // Anmeldung: OAuth2-Autorisierungscode mit PKCE (App-Registrierung als „Single-Page-Anwendung“), ohne Bibliothek.
@@ -281,23 +292,47 @@ async function spCode(){const q=new URLSearchParams(location.search);if(!q.has('
 async function tok(){const t=tokG();if(t.at&&Date.now()<t.ex)return t.at;if(!t.rt)return null;
  try{return await tokPost({grant_type:'refresh_token',refresh_token:t.rt},t.wer)}catch(e){if(e.code)tokS({wer:t.wer});if(e.code)return null;throw e}}
 async function gf(at,u,o={}){const r=await fetch(GR+u,{...o,headers:{Authorization:'Bearer '+at,...(o.headers||{})}});
- if(!r.ok){let m='HTTP '+r.status;try{const e=(await r.json()).error;m=e.code=='itemNotFound'||r.status==404?'nicht gefunden':e.code=='accessDenied'||r.status==403?'kein Zugriff':e.message}catch(e){}throw new Error(m)}return r.status==204?null:r.json()}
+ if(!r.ok){let m='HTTP '+r.status;try{const e=(await r.json()).error;m=e.code=='itemNotFound'||r.status==404?'nicht gefunden':e.code=='accessDenied'||r.status==403?'kein Zugriff':e.message}catch(e){}throw Object.assign(new Error(m),{st:r.status})}return r.status==204?null:r.json()}
 // Laufwerk: Dokumentbibliothek der SharePoint-Website oder eigenes OneDrive
 async function drv(at){if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
  D.sp.sid=(await gf(at,`/sites/${u.hostname}${m?':'+decodeURIComponent(m[0]):''}`)).id;sp()}return`/sites/${D.sp.sid}/drive`}
+// Stammdaten-Datei in SharePoint: gemeinsamer Stand aller Geräte. Je Eintrag (Schlüssel = Name) gewinnt der neueste Zeitstempel.
+// Schreiben mit If-Match/eTag, damit gleichzeitige Änderungen zweier Geräte nicht verloren gehen (bei Konflikt neu lesen und mischen).
+// Ist die Datei eine daten.json der Einheitsqualifikation (personen/fahrzeugBestand), wird sie nur gelesen und nie überschrieben.
+const stOut=()=>({app:'einsatzdoku',stand:ZT(),org:D.st.org,mail:D.st.mail,ta:D.st.ta||'',
+ kr:D.st.kr.map(({name,quali,t,del})=>({name,quali:quali||'',t:t||'',del:del?1:0})),fz:D.st.fz.map(({name,funk,kz,t,del})=>({name,funk:funk||'',kz:kz||'',t:t||'',del:del?1:0}))});
+function stMrg(j){let n=0,hoch=!j.kr;
+ const m=(L,R,f)=>{const ix=new Map(L.map(x=>[x.name.toLowerCase(),x])),rs=new Set();
+  (R||[]).forEach(r=>{if(!r.name)return;const k=r.name.toLowerCase(),l=ix.get(k),o={del:r.del?1:0,t:r.t||''};f.forEach(x=>o[x]=r[x]||'');rs.add(k);
+   if(!l){const x={id:uid(),...o};L.push(x);ix.set(k,x);if(!o.del)n++}
+   else if(o.t>(l.t||'')){if(o.del&&D.e&&(D.e.kr[l.id]||D.e.fz.includes(l.id)))return;Object.assign(l,o);n++}
+   else if((l.t||'')>o.t)hoch=true});
+  L.forEach(l=>{if(!rs.has(l.name.toLowerCase()))hoch=true})};
+ m(D.st.kr,j.kr,['name','quali']);m(D.st.fz,j.fz,['name','funk','kz']);
+ if((j.ta||'')>(D.st.ta||'')){D.st.org=j.org;D.st.mail=j.mail;D.st.ta=j.ta;n++}else if((D.st.ta||'')>(j.ta||''))hoch=true;
+ if(n)sp();return{n,hoch}}
+async function stSync(at,d){const P=`${d}/root:/${pf(D.sp.stamm)}`;
+ for(let v=0;v<4;v++){let it=null,j={};
+  try{it=await gf(at,P)}catch(e){if(e.st!=404)throw e}
+  if(it){j=await(await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).json();
+   if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return x[0]||x[1]?`, ${x[0]} neue Kräfte, ${x[1]} neue Fahrzeuge (Datei nur gelesen)`:''}}
+  const a=stMrg(j);if(!a.hoch)return a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:'';
+  try{await gf(at,P+':/content'+(it?'':'?@microsoft.graph.conflictBehavior=fail'),{method:'PUT',headers:{'Content-Type':'application/json',...(it?{'If-Match':it.eTag}:{})},body:JSON.stringify(stOut())});
+   return ', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:'')}catch(e){if(e.st!=412&&e.st!=409)throw e}}
+ throw new Error('Datei wurde gleichzeitig von einem anderen Gerät geändert – bitte erneut synchronisieren')}
 let SY=0;
 async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
  SY=1;let sch='Anmelden';const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
  try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
   sch='Suchen der SharePoint-Website';const d=await drv(at);let n=0,m='';
   for(const s of D.ar.filter(a=>!a.hoch)){sch=`Ablegen von „${D.sp.ziel}/${dn(s)}“`;await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'text/html'},body:dok(s)});s.hoch=new Date().toISOString();n++;sp()}
-  if(D.sp.stamm){sch=`Laden der Stammdaten-Datei „${D.sp.stamm}“`;const it=await gf(at,`${d}/root:/${pf(D.sp.stamm)}`),j=await(await fetch(it['@microsoft.graph.downloadUrl'])).json(),x=stImp(j);
-   if(!x)throw new Error('Stammdaten-Datei hat ein unbekanntes Format');if(x[0]||x[1])m=`, ${x[0]} neue Kräfte, ${x[1]} neue Fahrzeuge`}
+  if(D.sp.stamm){sch=`Abgleich der Stammdaten-Datei „${D.sp.stamm}“`;m=await stSync(at,d)}
   if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
   set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
  catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
 addEventListener('online',()=>sync(1));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')sync(1)});
 
 addEventListener('keydown',e=>{if(e.key=='Escape')zu()});
 if('serviceWorker' in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
