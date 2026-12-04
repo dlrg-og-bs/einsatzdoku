@@ -58,11 +58,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='7 · 04.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='8 · 04.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=JSON.parse(LS&&LS.getItem(K)||'null')||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};
-const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}
+const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}
 const sp=()=>{if(LS)try{LS.setItem(K,JSON.stringify(D))}catch(e){alert('Speichern fehlgeschlagen: '+e.message)}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -182,10 +182,49 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  <h2>Abschlussmeldung</h2><div class="box">${nl(s.abschluss)||'–'}</div>
  <div class="u"><div>Ort, Datum</div><div>Unterschrift Gruppenführer (${h(s.gf)})</div></div>
  <div class="fuss">Erstellt am ${fd(s.erstellt)} mit Einsatzdoku · Enthält personenbezogene Daten – vertraulich behandeln.</div></body></html>`}
-const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.html`;
+// ---- PDF-Bericht ohne Bibliothek: Standardschrift Helvetica (WinAnsi), Zeilenumbruch über Canvas-Messung (Helvetica/Arial sind maßgleich) ----
+function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canvas').getContext('2d'),ROT='0.89 0.02 0.07';
+ const mw=(t,z,b)=>{cv.font=`${b?'bold ':''}${z}px Helvetica, Arial, sans-serif`;return cv.measureText(t).width};
+ const MP={8364:128,8218:130,8222:132,8230:133,8211:150,8212:151,8216:145,8217:146,8220:147,8221:148,8226:149};
+ const enc=t=>{let r='';for(const ch of String(t)){let c=ch.codePointAt(0);c=MP[c]||(c<256?c:63);const k=String.fromCharCode(c);r+=k=='('||k==')'||k=='\\'?'\\'+k:k}return r};
+ const wrap=(t,w,z,b)=>{const o=[];String(t??'').replace(/\r/g,'').split('\n').forEach(p=>{let l='';p.split(' ').forEach(x=>{
+   while(mw(x,z,b)>w&&x.length>1){let i=x.length-1;while(i>1&&mw(x.slice(0,i),z,b)>w)i--;if(l){o.push(l);l=''}o.push(x.slice(0,i));x=x.slice(i)}
+   const c=l?l+' '+x:x;if(mw(c,z,b)<=w||!l)l=c;else{o.push(l);l=x}});o.push(l)});return o};
+ const P=[];let pg,y;const np=()=>{pg=[];P.push(pg);y=M};np();
+ const T=(x,yy,t,z,b,c)=>pg.push(`BT ${c||'0 0 0'} rg /F${b?2:1} ${z} Tf ${x.toFixed(1)} ${(H-yy).toFixed(1)} Td (${enc(t)}) Tj ET`);
+ const L=(x1,y1,x2,y2,w,c)=>pg.push(`${c||'0.8 0.8 0.8'} RG ${w} w ${x1} ${(H-y1).toFixed(1)} m ${x2} ${(H-y2).toFixed(1)} l S`);
+ const need=h=>{if(y+h>U)np()};
+ const H2=t=>{need(48);y+=10;T(M,y+11,t,12,1);y+=16;L(M,y,W-M,y,1.2,ROT);y+=6};
+ const tab=(cols,rows,kopf,fett)=>{const z=9.5,lh=12.5,zeile=(cs,b,bg,ist)=>{const ls=cs.map((c,i)=>wrap(c,cols[i]-8,z,b||fett&&fett[i]));
+   const h=Math.max(...ls.map(l=>l.length))*lh+6;if(y+h>U){np();if(kopf&&!ist)zeile(kopf,1,1,1)}if(bg)pg.push(`0.94 0.94 0.94 rg ${M} ${(H-y-h).toFixed(1)} ${W-2*M} ${h.toFixed(1)} re f`);
+   let x=M;ls.forEach((l,i)=>{l.forEach((t,k)=>T(x+4,y+3+z+k*lh,t,z,b||fett&&fett[i]));x+=cols[i]});y+=h;L(M,y,W-M,y,0.5)};
+  if(kopf)zeile(kopf,1,1,1);rows.forEach(r=>zeile(r))};
+ const box=t=>{const ls=wrap(t||'–',W-2*M-14,10);let i=0;while(i<ls.length){need(30);const n=Math.max(1,Math.min(ls.length-i,Math.floor((U-y-10)/13))),h=n*13+10;
+  pg.push(`0.7 0.7 0.7 RG 0.6 w ${M} ${(H-y-h).toFixed(1)} ${W-2*M} ${h} re S`);for(let k=0;k<n;k++)T(M+7,y+15+k*13,ls[i+k],10);y+=h;i+=n}y+=2};
+ const B=W-2*M;
+ T(M,y+9,s.org||'',9);T(M,y+31,'Einsatzbericht',19,1);const nr='Nr. '+(s.nr||'');T(W-M-mw(nr,14,1),y+13,nr,14,1);const dt=fd(s.alarm);T(W-M-mw(dt,9),y+29,dt,9);
+ y+=40;L(M,y,W-M,y,3,ROT);y+=6;
+ H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf]],null,[1,0]);
+ H2('Lage / Meldung der Alarmierung');box(s.meldung);
+ H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
+ H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)tab([26,175,100,95,B-396],s.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Gruppenführer':'',k.fz]),['#','Name','Qualifikation','Funktion','Fahrzeug']);else{need(16);T(M,y+12,'–',10);y+=16}
+ if(s.log.length){H2('Einsatzverlauf');tab([85,B-85],s.log.map(l=>[new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),l.txt+(l.k?' (nachträglich korrigiert)':'')]),['Zeit','Meldung'])}
+ H2('Abschlussmeldung');box(s.abschluss);
+ need(70);y+=50;L(M,y,M+220,y,0.7,'0 0 0');L(W-M-220,y,W-M,y,0.7,'0 0 0');T(M,y+11,'Ort, Datum',8);T(W-M-220,y+11,'Unterschrift Gruppenführer ('+(s.gf||'')+')',8);
+ P.forEach((q,i)=>{pg=q;T(M,H-24,`Erstellt am ${fd(s.erstellt)} mit Einsatzdoku · Enthält personenbezogene Daten – vertraulich behandeln.`,7,0,'0.4 0.4 0.4');const sz=`Seite ${i+1} von ${P.length}`;T(W-M-mw(sz,7),H-24,sz,7,0,'0.4 0.4 0.4')});
+ const o=[],add=x=>o.push(x);add('<< /Type /Catalog /Pages 2 0 R >>');add('');
+ add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+ const kids=[];P.forEach(q=>{const c=q.join('\n');add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);const ci=o.length;
+  add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`);kids.push(o.length)});
+ o[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+ add(`<< /Title (${enc('Einsatzbericht '+(s.nr||''))}) /Producer (Einsatzdoku) >>`);const info=o.length;
+ let b='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];o.forEach((x,i)=>{off.push(b.length);b+=`${i+1} 0 obj\n${x}\nendobj\n`});
+ const xr=b.length;b+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${o.length+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+ const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;return u}
+const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.pdf`;
 const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}): ${s.kr.map(k=>k.name).join(', ')||'–'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
 function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
- $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">Sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
+ $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">PDF sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
 function zu(){$('#ov').classList.remove('on')}
 function vorschau(){zeig(snap(D.e),1)}
 // Drucken über Shadow-DOM statt iframe (iPad-Safari druckt sonst die ganze App)
@@ -197,10 +236,10 @@ const arF=id=>D.ar.find(a=>a.id==id);
 async function datei(name,inhalt,typ,titel){const f=new File([inhalt],name,{type:typ});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:titel||name});return 1}catch(e){if(e.name=='AbortError')return 0}}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Datei gespeichert');return 1}
-function lad(id){const s=arF(id);datei(dn(s),dok(s),'text/html','Einsatzbericht '+s.nr)}
+function lad(id){const s=arF(id);datei(dn(s),pdf(s),'application/pdf','Einsatzbericht '+s.nr)}
 async function mail(id){const s=arF(id),an=D.st.mail.trim(),bt='Einsatzbericht '+s.nr+' – '+fd(s.alarm);
  if(!an&&!confirm('Keine E-Mail-Adresse in den Stammdaten hinterlegt. Trotzdem fortfahren?'))return;
- const f=new File([dok(s)],dn(s),{type:'text/html'});
+ const f=new File([pdf(s)],dn(s),{type:'application/pdf'});
  // iPad: Teilen-Menü → Mail, Bericht als Anhang. Das Empfängerfeld lässt sich darüber nicht vorbelegen,
  // daher Adresse in die Zwischenablage (nicht awaiten: share braucht die Nutzergeste noch).
  if(navigator.canShare&&navigator.canShare({files:[f]})){
@@ -221,8 +260,8 @@ function rD(){$('#m').innerHTML=`<div class="k"><h2>Datensicherung</h2><p style=
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
   <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>
- <p class="hin" style="text-align:center">App-Version ${VER}</p>`}
-function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?\nDas kann nicht rückgängig gemacht werden.`)){D.ar=D.ar.filter(x=>x.id!=id);sp();r()}}
+ <p class="hin" style="text-align:center">App-Version ${VER} · Gerät ${GID}</p>`}
+function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?`+(D.sp.cid?'\nEr wird auf allen Geräten gelöscht (die PDF-Datei in SharePoint bleibt).':'')+'\nDas kann nicht rückgängig gemacht werden.')){(D.arX=D.arX||[]).push({id,t:ZT()});D.ar=D.ar.filter(x=>x.id!=id);sp();stG();r()}}
 function exp(){datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',JSON.stringify(D,null,1),'application/json').then(ok=>{if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}})}
 function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);
  if(j.st&&j.ar){if(!confirm('Sicherung einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.'))return;D=j;D.sp=D.sp||SPD();sp();r();toast('Sicherung eingespielt');return}
@@ -268,6 +307,8 @@ let stT;const stG=()=>{clearTimeout(stT);stT=setTimeout(()=>sync(1),3000)};
 // ---- SharePoint / OneDrive über Microsoft Graph ----
 // Anmeldung: OAuth2-Autorisierungscode mit PKCE (App-Registrierung als „Single-Page-Anwendung“), ohne Bibliothek.
 // Token liegen getrennt von den Daten (nicht in Sicherungen). Ohne Netz/Anmeldung warten Berichte und werden später hochgeladen.
+// Gerätekennung (nicht in Sicherungen): je Gerät eine eigene Sicherungsdatei in SharePoint
+const GID=(()=>{let g=LS&&LS.getItem('einsatzdoku_geraet');if(!g){g='iPad-'+uid().slice(0,4).toUpperCase();if(LS)LS.setItem('einsatzdoku_geraet',g)}return g})();
 const TK='einsatzdoku_tok',RU=location.origin+location.pathname,SC='openid profile offline_access Sites.Read.All Files.ReadWrite.All',GR='https://graph.microsoft.com/v1.0';
 const tokG=()=>{try{return JSON.parse(LS.getItem(TK))||{}}catch(e){return{}}},tokS=t=>{if(LS)LS.setItem(TK,JSON.stringify(t))};
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -313,23 +354,38 @@ function stMrg(j){let n=0,hoch=!j.kr;
  m(D.st.kr,j.kr,['name','quali']);m(D.st.fz,j.fz,['name','funk','kz']);
  if((j.ta||'')>(D.st.ta||'')){D.st.org=j.org;D.st.mail=j.mail;D.st.ta=j.ta;n++}else if((D.st.ta||'')>(j.ta||''))hoch=true;
  if(n)sp();return{n,hoch}}
-async function stSync(at,d){const P=`${d}/root:/${pf(D.sp.stamm)}`;
- for(let v=0;v<4;v++){let it=null,j={};
+// JSON-Datei in SharePoint gemeinsam pflegen: lesen, mischen (mrg liefert {n,hoch}), bei Bedarf mit eTag zurückschreiben, bei Konflikt neu
+async function jSync(at,P,mrg,out,fremd){for(let v=0;v<4;v++){let it=null,j={};
   try{it=await gf(at,P)}catch(e){if(e.st!=404)throw e}
-  if(it){j=await(await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).json();
-   if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return x[0]||x[1]?`, ${x[0]} neue Kräfte, ${x[1]} neue Fahrzeuge (Datei nur gelesen)`:''}}
-  const a=stMrg(j);if(!a.hoch)return a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:'';
-  try{await gf(at,P+':/content'+(it?'':'?@microsoft.graph.conflictBehavior=fail'),{method:'PUT',headers:{'Content-Type':'application/json',...(it?{'If-Match':it.eTag}:{})},body:JSON.stringify(stOut())});
-   return ', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:'')}catch(e){if(e.st!=412&&e.st!=409)throw e}}
+  if(it){j=await(await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).json();if(fremd){const x=fremd(j);if(x)return x}}
+  const a=mrg(j);if(!a.hoch)return a;
+  try{await gf(at,P+':/content'+(it?'':'?@microsoft.graph.conflictBehavior=fail'),{method:'PUT',headers:{'Content-Type':'application/json',...(it?{'If-Match':it.eTag}:{})},body:JSON.stringify(out())});return a}
+  catch(e){if(e.st!=412&&e.st!=409)throw e}}
  throw new Error('Datei wurde gleichzeitig von einem anderen Gerät geändert – bitte erneut synchronisieren')}
+async function stSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.stamm)}`,stMrg,stOut,j=>{if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return{n:x[0]+x[1],fremd:1}}});
+ return a.fremd?(a.n?`, ${a.n} neue Stammdaten (Datei nur gelesen)`:''):a.hoch?', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:''):a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:''}
+// Einsatzarchiv auf allen Geräten: gemeinsame Datei im Berichte-Ordner; Einträge sind unveränderlich (Schlüssel id), Löschen als Löschvermerk (arX)
+const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','erstellt','org','hoch'];
+const arPf=()=>D.sp.ziel+'/einsatzarchiv.json';
+const arOut=()=>({app:'einsatzdoku',art:'archiv',stand:ZT(),ar:D.ar.map(a=>{const o={};AF.forEach(k=>{if(a[k]!=null)o[k]=a[k]});return o}),del:D.arX||[]});
+function arMrg(j){let n=0,hoch=!j.ar;D.arX=D.arX||[];const dl=new Set(D.arX.map(x=>x.id));
+ (j.del||[]).forEach(x=>{if(!dl.has(x.id)){D.arX.push(x);dl.add(x.id)}});if(D.arX.length>(j.del||[]).length)hoch=true;
+ const vor=D.ar.length;D.ar=D.ar.filter(a=>!dl.has(a.id));n+=vor-D.ar.length;
+ const ix=new Map(D.ar.map(a=>[a.id,a])),rs=new Set();
+ (j.ar||[]).forEach(e=>{rs.add(e.id);if(dl.has(e.id)){hoch=true;return}const l=ix.get(e.id);
+  if(!l){D.ar.push(e);n++}else if(e.hoch&&!l.hoch)l.hoch=e.hoch;else if(l.hoch&&!e.hoch)hoch=true});
+ D.ar.forEach(a=>{if(!rs.has(a.id))hoch=true});
+ D.ar.sort((a,b)=>(b.alarm||'').localeCompare(a.alarm||''));if(n)sp();return{n,hoch}}
+async function arSync(at,d){const a=await jSync(at,`${d}/root:/${pf(arPf())}`,arMrg,arOut);return a.n?`, Archiv: ${a.n} Änderung${a.n>1?'en':''} übernommen`:''}
 let SY=0;
 async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
  SY=1;let sch='Anmelden';const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
  try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
   sch='Suchen der SharePoint-Website';const d=await drv(at);let n=0,m='';
-  for(const s of D.ar.filter(a=>!a.hoch)){sch=`Ablegen von „${D.sp.ziel}/${dn(s)}“`;await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'text/html'},body:dok(s)});s.hoch=new Date().toISOString();n++;sp()}
+  for(const s of D.ar.filter(a=>!a.hoch)){sch=`Ablegen von „${D.sp.ziel}/${dn(s)}“`;await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:pdf(s)});s.hoch=new Date().toISOString();n++;sp()}
   if(D.sp.stamm){sch=`Abgleich der Stammdaten-Datei „${D.sp.stamm}“`;m=await stSync(at,d)}
-  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
+  sch=`Abgleich des Einsatzarchivs „${arPf()}“`;m+=await arSync(at,d);
+  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung_'+GID+'.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
   set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
  catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
