@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einsatzdoku"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#e30613">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Einsatzdokumentation</title>
+<style>
+/* Gestaltung angelehnt an die App „Meine DLRG“: rote Titelleiste, weiße Karten, Kacheln mit farbigen Symbolkreisen, blaue Überschriften */
+:root{--rot:#e30613;--blau:#1f5fae;--bg:#f4f5f7;--k:#fff;--t:#212121;--m:#6f6f6f;--r:#d6d6d6;--ok:#2e7d32;--sch:0 1px 3px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06)}
+*{box-sizing:border-box}body{margin:0;font:17px/1.45 Roboto,-apple-system,system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--t);-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--rot);color:#fff;display:flex;align-items:center;gap:4px;min-height:58px;padding:0 8px;padding-top:env(safe-area-inset-top);box-shadow:0 2px 4px rgba(0,0,0,.2)}
+header h1{font-size:21px;font-weight:400;margin:0 8px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{background:none;border:0;color:#fff;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.hb:active{background:#fff3}
+.hb svg{width:26px;height:26px}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 24px}
+.gr{font-size:26px;font-weight:400;margin:4px 2px 16px}.gr b{color:var(--blau)}
+.sec{font-size:21px;font-weight:700;margin:22px 2px 10px;color:#333}
+.kach{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.ki{background:var(--k);border:0;border-radius:14px;box-shadow:var(--sch);padding:22px 10px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--t);font-size:17px;position:relative}
+.ki:active{background:#f0f0f0}.ki i{width:70px;height:70px;border-radius:50%;display:grid;place-items:center}.ki i svg{width:34px;height:34px}
+.ki em{position:absolute;top:10px;right:10px;font-style:normal;font-size:13px;font-weight:700;background:var(--rot);color:#fff;border-radius:99px;padding:1px 8px}
+.c1{background:#fbd9dc;color:var(--rot)}.c2{background:#f6e6cc;color:#a8711a}.c3{background:#dbe5fb;color:#2349b8}.c4{background:#d4f1f7;color:#1497b4}
+.k{background:var(--k);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--sch)}
+.k h2{font-size:18px;font-weight:700;color:var(--blau);margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.k h2 small{font-weight:400;font-size:14px;color:var(--m)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 16px}
+label{display:block;font-size:14px;color:var(--m);margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #bdbdbd;border-radius:6px;background:#fff;color:var(--t)}
+textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blau);box-shadow:0 0 0 1px var(--blau)}
+.req label::after{content:" *";color:var(--rot)}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.b{border:1px solid #c8c8c8;border-radius:8px;padding:11px 18px;font-weight:500;background:#fff;color:var(--t);min-height:46px}
+.b.p{background:var(--rot);border-color:var(--rot);color:#fff}.b.o{background:var(--ok);border-color:var(--ok);color:#fff}.b.s{min-height:38px;padding:7px 13px;font-size:15px}
+.b.w{width:100%;font-size:17px;min-height:50px}.b:active{filter:brightness(.92)}
+.b:disabled{opacity:.45}.zl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid #c8c8c8;background:#fff;border-radius:99px;padding:7px 14px;font-size:15px;min-height:38px;color:var(--t)}.chip:active{background:#eee}
+.kac{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+.ka{border:1.5px solid #e0e0e0;background:#fff;border-radius:12px;padding:11px 13px;text-align:left;min-height:58px;color:var(--t)}
+.ka b{display:block;font-size:16px;font-weight:500}.ka span{font-size:13px;color:var(--m)}
+.ka.an{border-color:var(--ok);background:#edf7ee}.ka.an b::before{content:"✓ ";color:var(--ok)}
+.ka.gf{border-color:var(--rot);background:#fdecee}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1px solid #ececec;text-align:left;vertical-align:middle}th{font-size:13px;color:var(--m);font-weight:500}
+.log td:first-child{white-space:nowrap;width:1%;font-variant-numeric:tabular-nums;color:var(--m)}
+.hin{font-size:14px;color:var(--m)}.leer{color:var(--m);padding:6px 0}
+.st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:500;background:#fdecee;color:var(--rot)}
+.ab{position:sticky;bottom:0;background:#fff;margin:0 -16px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;box-shadow:0 -1px 4px rgba(0,0,0,.12)}
+#ov{position:fixed;inset:0;background:#0008;z-index:10;display:none;align-items:stretch;justify-content:center;padding:16px;padding-top:max(16px,env(safe-area-inset-top))}
+#ov.on{display:flex}#ovk{background:#fff;border-radius:14px;width:100%;max-width:900px;display:flex;flex-direction:column;overflow:hidden}
+#ovk>.zl{padding:10px 12px;background:var(--rot);color:#fff}#ovk>.zl b{font-weight:400;font-size:19px}#ovf{flex:1;border:0;width:100%}
+#ovk>.zl .b{border-color:#fff;background:#fff0;color:#fff}#ovk>.zl .b.p{background:#fff;color:var(--rot)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#323232;color:#fff;padding:12px 20px;border-radius:6px;opacity:0;transition:.3s;z-index:20;pointer-events:none;box-shadow:var(--sch)}#toast.on{opacity:1}
+.x{background:none;border:0;color:var(--m);font-size:20px;padding:4px 8px}
+#druck{display:none}@media print{body>*{display:none!important}#druck{display:block!important}@page{margin:15mm}}
+</style></head><body>
+<header id="kopf"></header>
+<main id="m"></main>
+<div id="ov"><div id="ovk"><div class="zl"><b id="ovt" style="flex:1"></b><span id="ovb" class="zl"></span><button class="b s" onclick="zu()">Schließen</button></div><iframe id="ovf"></iframe></div></div>
+<div id="toast"></div><div id="druck"></div>
+<script>
+// ---- Speicher ----
+const K='einsatzdoku_v1',$=s=>document.querySelector(s);
+let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
+let D=JSON.parse(LS&&LS.getItem(K)||'null')||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};
+const SPD=()=>({tid:'',cid:'',site:'',stamm:'',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();
+const sp=()=>{if(LS)try{LS.setItem(K,JSON.stringify(D))}catch(e){alert('Speichern fehlgeschlagen: '+e.message)}};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const jetzt=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const fd=v=>v?new Date(v).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'–';
+const fz=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
+let V='h';
+const neu=()=>({id:uid(),nr:'',alarm:jetzt(),ort:'',stw:'',meldung:'',gf:'',kr:{},fz:[],log:[],abschluss:'',ende:''});
+
+// ---- Navigation ----
+// Symbole (24er-Raster, Strich)
+const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC={zur:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),einsatz:ic('<path d="M7 18v-6a5 5 0 0 1 10 0v6M5 18h14v3H5zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/>'),
+ archiv:ic('<path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>'),
+ team:ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.3a3.2 3.2 0 0 1 0 7.4M18 14.5a5.5 5.5 0 0 1 3 5.5"/>'),
+ sich:ic('<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.5 7.4zM12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>')};
+const TI={h:'Einsatzdoku',e:'Einsatz',a:'Archiv',s:'Kräfte & Fahrzeuge',d:'Sicherung & SharePoint'};
+function nav(){$('#kopf').innerHTML=(V=='h'?'':`<button class="hb" onclick="V='h';r()" aria-label="Zurück">${IC.zur}</button>`)+`<h1>${TI[V]}</h1>`}
+function r(){nav();({h:rH,e:rE,a:rA,s:rS,d:rD})[V]();scrollTo(0,0)}
+
+// ---- Start ----
+function rH(){const E=D.e,o=D.st.org.replace(/ e\.\s?V\.?$/,''),m=o.match(/^(DLRG)\s+(.*)$/);
+ const kach=(v,c,i,t,z)=>`<button class="ki" onclick="${v}"><i class="${c}">${IC[i]}</i>${t}${z?`<em>${z}</em>`:''}</button>`;
+ $('#m').innerHTML=`<div class="gr">${m?`${m[1]} <b>${h(m[2])}</b>`:`<b>${h(o)}</b>`}</div>
+ <div class="kach">${kach(`if(!D.e){D.e=neu();sp()}V='e';r()`,'c1','einsatz',E?'Laufender Einsatz':'Neuer Einsatz',E?'1':'')}${kach(`V='a';r()`,'c2','archiv','Archiv',D.ar.length||'')}${kach(`V='s';r()`,'c3','team','Kräfte & Fahrzeuge')}${kach(`V='d';r()`,'c4','sich','Sicherung & SharePoint')}</div>
+ <div class="sec">${E?'Laufender Einsatz':'Einsatzbereit'}</div>
+ <div class="k">${E?`<h2>${E.nr?'Einsatz '+h(E.nr):'Einsatz ohne Nummer'}</h2><p style="margin:0 0 14px">Alarmiert ${fd(E.alarm)}${E.ort?' · '+h(E.ort):''}<br><span class="hin">${Object.keys(E.kr).length} Kräfte · ${E.fz.length} Fahrzeuge · ${E.log.length} Lagemeldungen</span></p><button class="b p w" onclick="V='e';r()">Einsatz fortsetzen</button>`
+  :`<h2>Was kommt als nächstes?</h2><p style="margin:0 0 14px">Bei Alarmierung einen neuen Einsatz anlegen. Kräfte, Fahrzeuge, Lage und Abschlussmeldung werden fortlaufend gespeichert.${!D.st.kr.length?'<br><span class="hin">Tipp: Zuerst unter <b>Kräfte &amp; Fahrzeuge</b> die Stammdaten hinterlegen.</span>':''}</p><button class="b p w" onclick="D.e=neu();sp();V='e';r()">Neuen Einsatz anlegen</button>`}</div>
+ ${D.sp.cid?`<div class="k"><h2>SharePoint</h2><p style="margin:0 0 12px">${spStat()}</p>${tokG().rt?`<button class="b w" onclick="sync()">Jetzt synchronisieren</button>`:`<button class="b w" onclick="spLogin()">Bei Microsoft anmelden</button>`}</div>`:''}
+ ${!D.st.gesichert&&D.ar.length||D.st.gesichert&&Date.now()-new Date(D.st.gesichert)>30*864e5?`<div class="k"><h2>Datensicherung</h2><p style="margin:0 0 12px">Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p><button class="b w" onclick="V='d';r()">Jetzt sichern</button></div>`:''}`}
+
+// ---- Einsatz ----
+const krN=id=>D.st.kr.find(k=>k.id==id)||{name:'(gelöscht)'},fzN=id=>D.st.fz.find(f=>f.id==id)||{name:'(gelöscht)'};
+function rE(){
+ const E=D.e;
+ if(!E){V='h';return r()}
+ const krA=Object.keys(E.kr),fzO=E.fz.map(id=>`<option value="${id}">${h(fzN(id).name)}</option>`).join('');
+ $('#m').innerHTML=`
+ <div class="k"><h2>Einsatzdaten <span class="st">läuft</span></h2><div class="g">
+  <div class="req"><label>Einsatznummer</label><input data-f="nr" value="${h(E.nr)}" placeholder="z. B. 2026-0815"></div>
+  <div class="req"><label>Alarmierung (Datum/Uhrzeit)</label><input type="datetime-local" data-f="alarm" value="${h(E.alarm)}"></div>
+  <div class="req" style="grid-column:1/-1"><label>Einsatzort</label><div class="zl" style="flex-wrap:nowrap"><input data-f="ort" value="${h(E.ort)}" placeholder="Adresse / Gewässer / Abschnitt"><button class="b" onclick="gps()" title="Standort übernehmen">GPS</button></div></div>
+  <div><label>Einsatzstichwort</label><input data-f="stw" value="${h(E.stw)}" placeholder="z. B. Person im Wasser"></div>
+  <div class="req"><label>Gruppenführer</label><select data-f="gf" onchange="gfW(this.value)"><option value="">– wählen –</option>${D.st.kr.map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</select></div>
+  <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
+ </div></div>
+
+ <div class="k"><h2>Fahrzeuge <small>${E.fz.length} gewählt – antippen zum Wählen</small></h2>
+  ${D.st.fz.length?`<div class="kac">${D.st.fz.map(f=>`<button class="ka ${E.fz.includes(f.id)?'an':''}" onclick="tFz('${f.id}')"><b>${h(f.name)}</b><span>${h([f.funk,f.kz].filter(Boolean).join(' · '))||'&nbsp;'}</span></button>`).join('')}</div>`:'<div class="leer">Keine Fahrzeuge in den Stammdaten.</div>'}
+ </div>
+
+ <div class="k"><h2>Einsatzkräfte im Dienst <small>${krA.length} Kräfte – antippen zum Wählen</small></h2>
+  <input id="ks" placeholder="Suchen …" oninput="kf(this.value)" style="margin-bottom:8px">
+  ${D.st.kr.length?`<div class="kac" id="kac">${[...D.st.kr].sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Gruppenführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
+  ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><table>${krA.map(id=>`<tr><td>${h(krN(id).name)}</td><td style="width:45%"><select onchange="D.e.kr['${id}'].fz=this.value;sp()"><option value="">–</option>${fzO.replace(`value="${E.kr[id].fz}"`,`value="${E.kr[id].fz}" selected`)}</select></td></tr>`).join('')}</table>`:''}
+ </div>
+
+ <div class="k"><h2>Lagemeldungen / Einsatzverlauf</h2>
+  <div class="zl" style="flex-wrap:nowrap;margin-bottom:8px"><input id="lt" placeholder="Meldung eingeben, Zeit wird automatisch gesetzt" onkeydown="if(event.key=='Enter')lg()"><button class="b p" onclick="lg()">Eintragen</button></div>
+  <div class="zl" style="margin-bottom:8px">${['Alarmiert','Ausgerückt','Am Einsatzort','Lage erkundet','Nachforderung','Einsatzstelle verlassen','Einsatzbereit'].map(t=>`<button class="chip" onclick="lg('${t}')">${t}</button>`).join('')}</div>
+  ${E.log.length?`<table class="log">${E.log.map((l,i)=>i===LE?`<tr><td><input type="datetime-local" id="le_t" value="${lok(l.t)}" style="width:auto"></td><td><input id="le_x" value="${h(l.txt)}" onkeydown="if(event.key=='Enter')lgS(${i})"></td><td style="white-space:nowrap"><button class="b s o" onclick="lgS(${i})">✓</button> <button class="b s" onclick="LE=-1;lgR()">✕</button></td></tr>`
+   :`<tr onclick="LE=${i};lgR()" style="cursor:pointer"><td>${fz(l.t)}${l.k?' <span class="hin" title="nachträglich korrigiert">✎</span>':''}</td><td>${h(l.txt)}</td><td style="white-space:nowrap;width:1%"><button class="x" title="Bearbeiten">✎</button><button class="x" onclick="event.stopPropagation();if(confirm('Eintrag löschen?')){D.e.log.splice(${i},1);LE=-1;sp();lgR()}">🗑</button></td></tr>`).join('')}</table><div class="hin">Eintrag antippen, um Uhrzeit oder Text zu korrigieren.</div>`:'<div class="leer">Noch keine Einträge.</div>'}
+ </div>
+
+ <div class="k"><h2>Abschluss</h2><div class="g">
+  <div style="grid-column:1/-1" class="req"><label>Abschlussmeldung</label><textarea data-f="abschluss" placeholder="Ergebnis, Maßnahmen, Übergabe, Besonderheiten …">${h(E.abschluss)}</textarea></div>
+  <div><label>Einsatzende</label><div class="zl" style="flex-wrap:nowrap"><input type="datetime-local" data-f="ende" value="${h(E.ende)}"><button class="b s" onclick="D.e.ende=jetzt();sp();rE()">Jetzt</button></div></div>
+ </div></div>
+
+ <div class="ab"><button class="b" onclick="if(confirm('Laufenden Einsatz verwerfen? Alle Eingaben gehen verloren.')){D.e=null;sp();V='h';r()}">Verwerfen</button><button class="b" onclick="vorschau()">Vorschau</button><button class="b p" onclick="abschl()">Einsatz abschließen</button></div>`;
+ document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;sp()}));
+}
+function gfW(v){D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
+function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
+function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Gruppenführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
+function kf(q){q=q.toLowerCase();document.querySelectorAll('#kac .ka').forEach(b=>b.style.display=b.dataset.n.includes(q)?'':'none')}
+function lg(t){const i=$('#lt');t=t||i.value.trim();if(!t)return;D.e.log.push({t:new Date().toISOString(),txt:t});LE=-1;sp();lgR()}
+// Lagemeldung bearbeiten: LE = Index in Bearbeitung; nach dem Speichern zeitlich sortieren, Korrektur markieren (k)
+let LE=-1;
+const lok=iso=>{const d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function lgR(){const y=scrollY;rE();scrollTo(0,y);if(LE>=0)$('#le_x').focus()}
+function lgS(i){const t=$('#le_t').value,x=$('#le_x').value.trim(),l=D.e.log[i];if(!t||!x)return toast('Uhrzeit und Text dürfen nicht leer sein');
+ const n=new Date(t).toISOString();if(n!=new Date(lok(l.t)).toISOString()||x!=l.txt){l.t=n;l.txt=x;l.k=1}
+ D.e.log.sort((a,b)=>a.t<b.t?-1:1);LE=-1;sp();lgR()}
+function gps(){if(!navigator.geolocation)return toast('GPS nicht verfügbar');toast('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{const s=`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;D.e.ort=(D.e.ort?D.e.ort+' – ':'')+'GPS '+s;sp();rE()},e=>toast('Standort nicht verfügbar: '+e.message),{enableHighAccuracy:true,timeout:15000})}
+
+// Einsatz einfrieren: Namen übernehmen, damit das Archiv von späteren Stammdaten-Änderungen unabhängig bleibt
+function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,stw:E.stw,meldung:E.meldung,abschluss:E.abschluss,ende:E.ende,log:E.log.slice(),
+ gf:E.gf?krN(E.gf).name:'',fz:E.fz.map(id=>{const f=fzN(id);return{name:f.name,funk:f.funk||'',kz:f.kz||''}}),
+ kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz?fzN(v.fz).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
+ erstellt:new Date().toISOString(),org:D.st.org}}
+function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E.ort.trim())f.push('Einsatzort');if(!E.gf)f.push('Gruppenführer');if(!E.abschluss.trim())f.push('Abschlussmeldung');
+ if(f.length)return alert('Bitte noch ausfüllen:\n• '+f.join('\n• '));
+ if(!Object.keys(E.kr).length&&!confirm('Es sind keine Einsatzkräfte gewählt. Trotzdem abschließen?'))return;
+ if(!E.ende)E.ende=jetzt();
+ if(!confirm('Einsatz '+E.nr+' abschließen und Dokument erzeugen?'))return;
+ const s=snap(E);D.ar.unshift(s);D.e=null;sp();V='a';r();zeig(s);sync(1)}
+
+// ---- Dokument ----
+function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=t=>h(t).replace(/\n/g,'<br>');
+ return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Einsatz ${h(s.nr)}</title><style>
+ body{font:11pt/1.45 Arial,Helvetica,sans-serif;color:#000;max-width:780px;margin:24px auto;padding:0 20px}
+ h1{font-size:18pt;margin:0}h2{font-size:12pt;margin:18px 0 6px;border-bottom:2px solid #e30613;padding-bottom:2px}
+ .kopf{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid #e30613;padding-bottom:8px;margin-bottom:10px}
+ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:4px 6px;border-bottom:1px solid #ccc}
+ .kv th{width:32%;font-weight:600;background:#f5f5f5}.t th{background:#f5f5f5}.box{border:1px solid #ccc;padding:8px;min-height:40px}
+ .u{display:flex;gap:40px;margin-top:50px}.u div{flex:1;border-top:1px solid #000;padding-top:3px;font-size:9pt}
+ .fuss{margin-top:20px;font-size:8pt;color:#666}@media print{body{margin:0}@page{margin:15mm}}</style></head><body>
+ <div class="kopf"><div><div style="font-size:10pt">${h(s.org)}</div><h1>Einsatzbericht</h1></div><div style="text-align:right"><b style="font-size:14pt">Nr. ${h(s.nr)}</b><br>${fd(s.alarm)}</div></div>
+ <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}</table>
+ <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
+ <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
+ <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?`<table class="t"><tr><th>#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th><th>Fahrzeug</th></tr>${s.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td><td>${h(k.fz)}</td></tr>`).join('')}</table>`:'–'}
+ ${s.log.length?`<h2>Einsatzverlauf</h2><table class="t"><tr><th style="width:110px">Zeit</th><th>Meldung</th></tr>${s.log.map(l=>`<tr><td>${new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${h(l.txt)}${l.k?' <span style="color:#666;font-size:9pt">(nachträglich korrigiert)</span>':''}</td></tr>`).join('')}</table>`:''}
+ <h2>Abschlussmeldung</h2><div class="box">${nl(s.abschluss)||'–'}</div>
+ <div class="u"><div>Ort, Datum</div><div>Unterschrift Gruppenführer (${h(s.gf)})</div></div>
+ <div class="fuss">Erstellt am ${fd(s.erstellt)} mit Einsatzdoku · Enthält personenbezogene Daten – vertraulich behandeln.</div></body></html>`}
+const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.html`;
+const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}): ${s.kr.map(k=>k.name).join(', ')||'–'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
+function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
+ $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">Sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
+function zu(){$('#ov').classList.remove('on')}
+function vorschau(){zeig(snap(D.e),1)}
+// Drucken über Shadow-DOM statt iframe (iPad-Safari druckt sonst die ganze App)
+function druck(id){const d=$('#druck'),sr=d.shadowRoot||d.attachShadow({mode:'open'});
+ sr.innerHTML=dok(arF(id)).replace(/^[\s\S]*?<style>/,'<style>').replace('body{',':host{display:block;').replace('</head><body>','').replace(/<\/body>[\s\S]*$/,'');print()}
+const arF=id=>D.ar.find(a=>a.id==id);
+// Datei weitergeben: auf dem iPad über das Teilen-Menü (In Dateien sichern, AirDrop …), sonst Download.
+// Blob-Downloads sind in iOS-Home-Bildschirm-Apps unzuverlässig.
+async function datei(name,inhalt,typ,titel){const f=new File([inhalt],name,{type:typ});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:titel||name});return 1}catch(e){if(e.name=='AbortError')return 0}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Datei gespeichert');return 1}
+function lad(id){const s=arF(id);datei(dn(s),dok(s),'text/html','Einsatzbericht '+s.nr)}
+async function mail(id){const s=arF(id),an=D.st.mail.trim(),bt='Einsatzbericht '+s.nr+' – '+fd(s.alarm);
+ if(!an&&!confirm('Keine E-Mail-Adresse in den Stammdaten hinterlegt. Trotzdem fortfahren?'))return;
+ const f=new File([dok(s)],dn(s),{type:'text/html'});
+ // iPad: Teilen-Menü → Mail, Bericht als Anhang. Das Empfängerfeld lässt sich darüber nicht vorbelegen,
+ // daher Adresse in die Zwischenablage (nicht awaiten: share braucht die Nutzergeste noch).
+ if(navigator.canShare&&navigator.canShare({files:[f]})){
+  if(an&&navigator.clipboard)navigator.clipboard.writeText(an).catch(()=>{});
+  try{await navigator.share({files:[f],title:bt,text:txt(s)});s.gesendet=new Date().toISOString();sp();if(V=='a')rA();if(an)toast('Empfänger '+an+' liegt in der Zwischenablage');return}catch(e){if(e.name=='AbortError')return}}
+ // Fallback: Mail-Programm mit Text öffnen, Bericht zusätzlich herunterladen zum Anhängen
+ lad(id);location.href=`mailto:${encodeURIComponent(an)}?subject=${encodeURIComponent(bt)}&body=${encodeURIComponent(txt(s)+'\n(Der vollständige Bericht wurde als Datei '+dn(s)+' gespeichert und kann angehängt werden.)')}`;
+ s.gesendet=new Date().toISOString();sp();if(V=='a')rA()}
+
+// ---- Archiv ----
+function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2>${D.ar.length?`<table><tr><th>Nr.</th><th>Alarmierung</th><th>Ort</th><th>GF</th><th>Kräfte</th><th></th></tr>${D.ar.map(a=>`<tr><td><b>${h(a.nr)}</b></td><td>${fd(a.alarm)}</td><td>${h(a.ort)}</td><td>${h(a.gf)}</td><td>${a.kr.length}</td><td style="white-space:nowrap;text-align:right">${a.hoch?'<span class="hin" title="in SharePoint abgelegt '+fd(a.hoch)+'">☁✓</span> ':D.sp.cid?'<span class="hin" title="wartet auf Upload">☁…</span> ':''}${a.gesendet?'<span class="hin" title="versendet '+fd(a.gesendet)+'">✉✓</span> ':''}<button class="b s" onclick="zeig(arF('${a.id}'))">Öffnen</button> <button class="x" onclick="arDel('${a.id}')">🗑</button></td></tr>`).join('')}</table>`:'<div class="leer">Noch keine abgeschlossenen Einsätze.</div>'}</div>
+`}
+function rD(){$('#m').innerHTML=`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen nur in dieser App auf diesem iPad. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
+ <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
+ <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das iPad angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
+  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Stammdaten-Datei (optional)','z. B. Einsatzdoku/daten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte']]
+   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}sp()"></div>`).join('')}
+   <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
+  <p class="hin">${spStat()}</p>
+  <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>`}
+function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?\nDas kann nicht rückgängig gemacht werden.`)){D.ar=D.ar.filter(x=>x.id!=id);sp();r()}}
+function exp(){datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',JSON.stringify(D,null,1),'application/json').then(ok=>{if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}})}
+function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);
+ if(j.st&&j.ar){if(!confirm('Sicherung einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.'))return;D=j;D.sp=D.sp||SPD();sp();r();toast('Sicherung eingespielt');return}
+ const x=stImp(j);if(x){sp();r();toast(`${x[0]} Kräfte und ${x[1]} Fahrzeuge übernommen`);return}
+ alert('Unbekanntes Dateiformat.')}).catch(e=>alert('Datei konnte nicht gelesen werden: '+e.message));i.value=''}
+// Stammdaten übernehmen (neue Namen ergänzen, vorhandene bleiben): daten.json der Einheitsqualifikation
+// (personen, fahrzeugBestand) oder Liste im App-Format ({kr:[{name,quali}],fz:[{name,funk,kz}]}). Ergebnis [neue Kräfte, neue Fahrzeuge] oder null.
+function stImp(j){const P=j.personen||j.kr,F=j.fahrzeugBestand||j.fz;if(!P&&!F)return null;let n=0,m=0;
+ (P||[]).forEach(p=>{const k=p.name&&D.st.kr.find(k=>k.name==p.name);if(!p.name)return;if(!k){D.st.kr.push({id:uid(),name:p.name,quali:p.quali||''});n++}else if(p.quali&&!k.quali)k.quali=p.quali});
+ (F||[]).forEach(f=>{if(f.name&&!D.st.fz.some(x=>x.name==f.name)){D.st.fz.push({id:uid(),name:f.name,funk:f.funk||'',kz:f.kz||''});m++}});
+ return[n,m]}
+
+// ---- Stammdaten ----
+function rS(){const S=D.st;
+ $('#m').innerHTML=`<div class="k"><h2>Allgemein</h2><div class="g">
+  <div><label>Organisation (Kopf des Berichts)</label><input value="${h(S.org)}" oninput="D.st.org=this.value;sp()"></div>
+  <div><label>E-Mail-Adresse für Einsatzberichte</label><input type="email" value="${h(S.mail)}" oninput="D.st.mail=this.value;sp()" placeholder="einsatz@…"></div></div></div>
+ <div class="k"><h2>Einsatzkräfte <small>${S.kr.length}</small></h2>
+  <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div><label>Qualifikation (optional)</label><input id="kq" placeholder="z. B. GF, BF, RS"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
+  <table>${[...S.kr].sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td><input value="${h(k.quali||'')}" placeholder="Qualifikation" onchange="krSet('${k.id}','quali',this.value)"></td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="k"><h2>Fahrzeuge <small>${S.fz.length}</small></h2>
+  <div class="g" style="margin-bottom:10px"><div><label>Bezeichnung</label><input id="fn" placeholder="z. B. GW WR Braunschweig"></div><div><label>Funkrufname</label><input id="ff"></div><div><label>Kennzeichen</label><input id="fk"></div><div style="align-self:end"><button class="b p" onclick="fzAdd()">Hinzufügen</button></div></div>
+  <table>${S.fz.map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="k"><h2>Import</h2><p class="hin">Einsatzkräfte und Fahrzeuge aus der <code>daten.json</code> der Einheitsqualifikation übernehmen (vorhandene Namen werden übersprungen) – oder eine Sicherung dieser App einspielen.</p>
+  <label class="b" style="display:inline-flex;align-items:center;color:var(--t);font-size:inherit">JSON-Datei wählen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div>`}
+function krAdd(){const n=$('#kn').value.trim();if(!n)return;D.st.kr.push({id:uid(),name:n,quali:$('#kq').value.trim()});sp();rS();$('#kn').focus()}
+function fzAdd(){const n=$('#fn').value.trim();if(!n)return;D.st.fz.push({id:uid(),name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim()});sp();rS()}
+function krSet(id,k,v){D.st.kr.find(x=>x.id==id)[k]=v.trim();sp()}
+function fzSet(id,k,v){D.st.fz.find(x=>x.id==id)[k]=v.trim();sp()}
+function del(t,id){const o=D.st[t].find(x=>x.id==id);if(D.e&&(t=='kr'?D.e.kr[id]:D.e.fz.includes(id)))return alert('Wird im laufenden Einsatz verwendet – dort zuerst abwählen.');
+ if(confirm(`„${o.name}“ löschen?`)){D.st[t]=D.st[t].filter(x=>x.id!=id);sp();rS()}}
+
+// ---- SharePoint / OneDrive über Microsoft Graph ----
+// Anmeldung: OAuth2-Autorisierungscode mit PKCE (App-Registrierung als „Single-Page-Anwendung“), ohne Bibliothek.
+// Token liegen getrennt von den Daten (nicht in Sicherungen). Ohne Netz/Anmeldung warten Berichte und werden später hochgeladen.
+const TK='einsatzdoku_tok',RU=location.origin+location.pathname,SC='openid profile offline_access Sites.Read.All Files.ReadWrite.All',GR='https://graph.microsoft.com/v1.0';
+const tokG=()=>{try{return JSON.parse(LS.getItem(TK))||{}}catch(e){return{}}},tokS=t=>{if(LS)LS.setItem(TK,JSON.stringify(t))};
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const AU=()=>`https://login.microsoftonline.com/${encodeURIComponent(D.sp.tid)}/oauth2/v2.0/`;
+const pf=p=>p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+function spStat(){const t=tokG(),w=D.ar.filter(a=>!a.hoch).length;
+ return (t.rt?`Angemeldet${t.wer?' als <b>'+h(t.wer)+'</b>':''}`:'<b>Nicht angemeldet</b>')+(w?` · ${w} Bericht${w>1?'e warten':' wartet'} auf Upload`:' · alle Berichte abgelegt')+(D.sp.msg?`<br>Letzter Abgleich ${fd(D.sp.zeit)}: ${h(D.sp.msg)}`:'')}
+async function spLogin(){if(!crypto.subtle)return alert('Anmeldung nur über HTTPS möglich.');
+ const v=b64u(crypto.getRandomValues(new Uint8Array(32))),st=uid(),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+ LS.setItem(TK+'_pk',JSON.stringify({v,st,V}));
+ location.href=AU()+'authorize?'+new URLSearchParams({client_id:D.sp.cid,response_type:'code',redirect_uri:RU,response_mode:'query',scope:SC,state:st,code_challenge:ch,code_challenge_method:'S256',prompt:'select_account'})}
+async function tokPost(p,alt){const r=await fetch(AU()+'token',{method:'POST',body:new URLSearchParams({client_id:D.sp.cid,scope:SC,...p})}),j=await r.json();
+ if(!r.ok){const e=new Error(j.error_description||j.error||r.status);e.code=j.error;throw e}
+ let wer=alt||'';try{const c=JSON.parse(decodeURIComponent(escape(atob(j.id_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));wer=c.preferred_username||c.name||wer}catch(e){}
+ tokS({at:j.access_token,rt:j.refresh_token,ex:Date.now()+(j.expires_in-120)*1e3,wer});return j.access_token}
+// Rückkehr von der Microsoft-Anmeldung (?code=… in der Adresse)
+async function spCode(){const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return 0;
+ const pk=JSON.parse(LS.getItem(TK+'_pk')||'{}');LS.removeItem(TK+'_pk');history.replaceState(null,'',RU);V=pk.V||'h';r();
+ if(q.has('error'))return alert('Anmeldung fehlgeschlagen: '+(q.get('error_description')||q.get('error'))),1;
+ if(q.get('state')!=pk.st)return alert('Anmeldung abgelehnt (ungültiger Rückgabewert). Bitte erneut anmelden.'),1;
+ try{await tokPost({grant_type:'authorization_code',code:q.get('code'),redirect_uri:RU,code_verifier:pk.v});toast('Bei Microsoft angemeldet');r();sync()}catch(e){alert('Anmeldung fehlgeschlagen: '+e.message)}return 1}
+// Gültiges Zugriffstoken, notfalls per Refresh-Token; null = neu anmelden nötig
+async function tok(){const t=tokG();if(t.at&&Date.now()<t.ex)return t.at;if(!t.rt)return null;
+ try{return await tokPost({grant_type:'refresh_token',refresh_token:t.rt},t.wer)}catch(e){if(e.code)tokS({wer:t.wer});if(e.code)return null;throw e}}
+async function gf(at,u,o={}){const r=await fetch(GR+u,{...o,headers:{Authorization:'Bearer '+at,...(o.headers||{})}});
+ if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error.message}catch(e){}throw new Error(m)}return r.status==204?null:r.json()}
+// Laufwerk: Dokumentbibliothek der SharePoint-Website oder eigenes OneDrive
+async function drv(at){if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
+ D.sp.sid=(await gf(at,`/sites/${u.hostname}${m?':'+decodeURIComponent(m[0]):''}`)).id;sp()}return`/sites/${D.sp.sid}/drive`}
+let SY=0;
+async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
+ SY=1;const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
+ try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
+  const d=await drv(at);let n=0,m='';
+  for(const s of D.ar.filter(a=>!a.hoch)){await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'text/html'},body:dok(s)});s.hoch=new Date().toISOString();n++;sp()}
+  if(D.sp.stamm){const it=await gf(at,`${d}/root:/${pf(D.sp.stamm)}`),j=await(await fetch(it['@microsoft.graph.downloadUrl'])).json(),x=stImp(j);
+   if(!x)throw new Error('Stammdaten-Datei hat ein unbekanntes Format');if(x[0]||x[1])m=`, ${x[0]} neue Kräfte, ${x[1]} neue Fahrzeuge`}
+  if(D.sp.sich){await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
+  set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
+ catch(e){set('Fehler – '+e.message);if(!still)toast('SharePoint: '+e.message)}
+ finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
+addEventListener('online',()=>sync(1));
+
+addEventListener('keydown',e=>{if(e.key=='Escape')zu()});
+if('serviceWorker' in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+r();spCode().then(x=>{if(!x)sync(1)});if(!LS)alert('Achtung: Dieser Browser erlaubt hier keine lokale Speicherung – Eingaben gehen beim Schließen verloren.');
+</script></body></html>
