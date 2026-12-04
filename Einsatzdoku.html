@@ -58,6 +58,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
+const VER='7 · 04.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=JSON.parse(LS&&LS.getItem(K)||'null')||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};
@@ -219,7 +220,8 @@ function rD(){$('#m').innerHTML=`<div class="k"><h2>Datensicherung</h2><p style=
    .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
-  <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>`}
+  <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>
+ <p class="hin" style="text-align:center">App-Version ${VER}</p>`}
 function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?\nDas kann nicht rückgängig gemacht werden.`)){D.ar=D.ar.filter(x=>x.id!=id);sp();r()}}
 function exp(){datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',JSON.stringify(D,null,1),'application/json').then(ok=>{if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}})}
 function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);
