@@ -58,12 +58,29 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='8 · 04.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
-const K='einsatzdoku_v1',$=s=>document.querySelector(s);
+const VER='9 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
-let D=JSON.parse(LS&&LS.getItem(K)||'null')||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};
-const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',sich:true});D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}
-const sp=()=>{if(LS)try{LS.setItem(K,JSON.stringify(D))}catch(e){alert('Speichern fehlgeschlagen: '+e.message)}};
+let D=null;
+const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',sich:true});
+function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}}
+
+// ---- Zugang: persönliche PIN je Gruppenführer, Daten auf dem Gerät verschlüsselt ----
+// Zufälliger Datenschlüssel DK (AES-GCM 256) verschlüsselt D und das Microsoft-Token (KV). Je Person liegt DK mit einem
+// aus ihrer PIN abgeleiteten Schlüssel (PBKDF2-SHA-256) verschlüsselt in KN. Die PIN selbst wird nirgends gespeichert.
+const KV='einsatzdoku_v2',KN='einsatzdoku_nutzer',KF='einsatzdoku_fehl',KZ='einsatzdoku_zuletzt',KRS='einsatzdoku_res',IT=600000,ZL=15*6e4;
+const CS=crypto.subtle,TE=new TextEncoder(),TDE=new TextDecoder();
+const b64=b=>{b=new Uint8Array(b);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s)},ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let DK=null,NU='',TOK={},SQ=Promise.resolve(),ZF=0,AK=Date.now();
+const NL=()=>{try{return JSON.parse(LS.getItem(KN))||[]}catch(e){return[]}},NS=l=>LS.setItem(KN,JSON.stringify(l));
+const kek=(p,s,i)=>CS.importKey('raw',TE.encode(p),'PBKDF2',false,['deriveKey']).then(k=>CS.deriveKey({name:'PBKDF2',salt:s,iterations:i,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']));
+const ver=async(k,d)=>{const iv=crypto.getRandomValues(new Uint8Array(12));return b64(iv)+'.'+b64(await CS.encrypt({name:'AES-GCM',iv},k,d))};
+const ent=(k,s)=>{const[a,b]=s.split('.');return CS.decrypt({name:'AES-GCM',iv:ub64(a)},k,ub64(b))};
+const dkI=raw=>CS.importKey('raw',raw,'AES-GCM',true,['encrypt','decrypt']);
+async function nWrap(n,p){const s=crypto.getRandomValues(new Uint8Array(16));return{n,s:b64(s),i:IT,w:await ver(await kek(p,s,IT),await CS.exportKey('raw',DK)),t:new Date().toISOString()}}
+async function nOpen(u,p){return dkI(await ent(await kek(p,ub64(u.s),u.i),u.w))}
+// Speichern: verschlüsselt, in Reihenfolge (SQ), Stand zum Zeitpunkt des Aufrufs
+const sp=()=>{if(!DK||!LS)return;const k=DK,s=JSON.stringify({d:D,t:TOK});SQ=SQ.then(()=>ver(k,TE.encode(s))).then(x=>LS.setItem(KV,x)).catch(e=>alert('Speichern fehlgeschlagen: '+e.message))};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const jetzt=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
@@ -72,6 +89,8 @@ const fz=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-d
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
 let V='h';
 const neu=()=>({id:uid(),nr:'',alarm:jetzt(),ort:'',stw:'',meldung:'',gf:'',kr:{},fz:[],log:[],abschluss:'',ende:''});
+// Neuer Einsatz: angemeldete Person als Gruppenführer vorbelegen, wenn sie in den Stammdaten steht
+const neuE=()=>{const e=neu(),k=KR().find(k=>k.name.toLowerCase()==NU.toLowerCase());if(k){e.gf=k.id;e.kr[k.id]={fz:''}}return e};
 
 // ---- Navigation ----
 // Symbole (24er-Raster, Strich)
@@ -79,19 +98,20 @@ const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const IC={zur:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),einsatz:ic('<path d="M7 18v-6a5 5 0 0 1 10 0v6M5 18h14v3H5zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/>'),
  archiv:ic('<path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>'),
  team:ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.3a3.2 3.2 0 0 1 0 7.4M18 14.5a5.5 5.5 0 0 1 3 5.5"/>'),
- sich:ic('<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.5 7.4zM12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>')};
-const TI={h:'Einsatzdoku',e:'Einsatz',a:'Archiv',s:'Kräfte & Fahrzeuge',d:'Sicherung & SharePoint'};
-function nav(){$('#kopf').innerHTML=(V=='h'?'':`<button class="hb" onclick="V='h';r()" aria-label="Zurück">${IC.zur}</button>`)+`<h1>${TI[V]}</h1>`}
+ sich:ic('<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.5 7.4zM12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>'),
+ lock:ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')};
+const TI={h:'Einsatzdoku',e:'Einsatz',a:'Archiv',s:'Kräfte & Fahrzeuge',d:'Zugang, Sicherung & SharePoint'};
+function nav(){$('#kopf').innerHTML=(V=='h'?'':`<button class="hb" onclick="V='h';r()" aria-label="Zurück">${IC.zur}</button>`)+`<h1>${TI[V]}</h1><span style="font-size:14px;opacity:.9;white-space:nowrap;max-width:30%;overflow:hidden;text-overflow:ellipsis">${h(NU)}</span><button class="hb" onclick="sperr()" aria-label="Sperren" title="Sperren">${IC.lock}</button>`}
 function r(){nav();({h:rH,e:rE,a:rA,s:rS,d:rD})[V]();scrollTo(0,0)}
 
 // ---- Start ----
 function rH(){const E=D.e,o=D.st.org.replace(/ e\.\s?V\.?$/,''),m=o.match(/^(DLRG)\s+(.*)$/);
  const kach=(v,c,i,t,z)=>`<button class="ki" onclick="${v}"><i class="${c}">${IC[i]}</i>${t}${z?`<em>${z}</em>`:''}</button>`;
  $('#m').innerHTML=`<div class="gr">${m?`${m[1]} <b>${h(m[2])}</b>`:`<b>${h(o)}</b>`}</div>
- <div class="kach">${kach(`if(!D.e){D.e=neu();sp()}V='e';r()`,'c1','einsatz',E?'Laufender Einsatz':'Neuer Einsatz',E?'1':'')}${kach(`V='a';r()`,'c2','archiv','Archiv',D.ar.length||'')}${kach(`V='s';r()`,'c3','team','Kräfte & Fahrzeuge')}${kach(`V='d';r()`,'c4','sich','Sicherung & SharePoint')}</div>
+ <div class="kach">${kach(`if(!D.e){D.e=neuE();sp()}V='e';r()`,'c1','einsatz',E?'Laufender Einsatz':'Neuer Einsatz',E?'1':'')}${kach(`V='a';r()`,'c2','archiv','Archiv',D.ar.length||'')}${kach(`V='s';r()`,'c3','team','Kräfte & Fahrzeuge')}${kach(`V='d';r()`,'c4','sich','Zugang & Sicherung')}</div>
  <div class="sec">${E?'Laufender Einsatz':'Einsatzbereit'}</div>
  <div class="k">${E?`<h2>${E.nr?'Einsatz '+h(E.nr):'Einsatz ohne Nummer'}</h2><p style="margin:0 0 14px">Alarmiert ${fd(E.alarm)}${E.ort?' · '+h(E.ort):''}<br><span class="hin">${Object.keys(E.kr).length} Kräfte · ${E.fz.length} Fahrzeuge · ${E.log.length} Lagemeldungen</span></p><button class="b p w" onclick="V='e';r()">Einsatz fortsetzen</button>`
-  :`<h2>Was kommt als nächstes?</h2><p style="margin:0 0 14px">Bei Alarmierung einen neuen Einsatz anlegen. Kräfte, Fahrzeuge, Lage und Abschlussmeldung werden fortlaufend gespeichert.${!KR().length?'<br><span class="hin">Tipp: Zuerst unter <b>Kräfte &amp; Fahrzeuge</b> die Stammdaten hinterlegen.</span>':''}</p><button class="b p w" onclick="D.e=neu();sp();V='e';r()">Neuen Einsatz anlegen</button>`}</div>
+  :`<h2>Was kommt als nächstes?</h2><p style="margin:0 0 14px">Bei Alarmierung einen neuen Einsatz anlegen. Kräfte, Fahrzeuge, Lage und Abschlussmeldung werden fortlaufend gespeichert.${!KR().length?'<br><span class="hin">Tipp: Zuerst unter <b>Kräfte &amp; Fahrzeuge</b> die Stammdaten hinterlegen.</span>':''}</p><button class="b p w" onclick="D.e=neuE();sp();V='e';r()">Neuen Einsatz anlegen</button>`}</div>
  ${D.sp.cid?`<div class="k"><h2>SharePoint</h2><p style="margin:0 0 12px">${spStat()}</p>${tokG().rt?`<button class="b w" onclick="sync()">Jetzt synchronisieren</button>`:`<button class="b w" onclick="spLogin()">Bei Microsoft anmelden</button>`}</div>`:''}
  ${!D.st.gesichert&&D.ar.length||D.st.gesichert&&Date.now()-new Date(D.st.gesichert)>30*864e5?`<div class="k"><h2>Datensicherung</h2><p style="margin:0 0 12px">Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p><button class="b w" onclick="V='d';r()">Jetzt sichern</button></div>`:''}`}
 
@@ -101,6 +121,7 @@ const krN=id=>D.st.kr.find(k=>k.id==id)||{name:'(gelöscht)'},fzN=id=>D.st.fz.fi
 function rE(){
  const E=D.e;
  if(!E){V='h';return r()}
+ if(NU&&!(E.von||[]).includes(NU)){(E.von=E.von||[]).push(NU);sp()}// wer am Einsatz dokumentiert hat
  const krA=Object.keys(E.kr),fzO=E.fz.map(id=>`<option value="${id}">${h(fzN(id).name)}</option>`).join('');
  $('#m').innerHTML=`
  <div class="k"><h2>Einsatzdaten <span class="st">läuft</span></h2><div class="g">
@@ -155,7 +176,7 @@ function gps(){if(!navigator.geolocation)return toast('GPS nicht verfügbar');to
 function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,stw:E.stw,meldung:E.meldung,abschluss:E.abschluss,ende:E.ende,log:E.log.slice(),
  gf:E.gf?krN(E.gf).name:'',fz:E.fz.map(id=>{const f=fzN(id);return{name:f.name,funk:f.funk||'',kz:f.kz||''}}),
  kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz?fzN(v.fz).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
- erstellt:new Date().toISOString(),org:D.st.org}}
+ von:(E.von||[]).slice(),abg:NU,erstellt:new Date().toISOString(),org:D.st.org}}
 function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E.ort.trim())f.push('Einsatzort');if(!E.gf)f.push('Gruppenführer');if(!E.abschluss.trim())f.push('Abschlussmeldung');
  if(f.length)return alert('Bitte noch ausfüllen:\n• '+f.join('\n• '));
  if(!Object.keys(E.kr).length&&!confirm('Es sind keine Einsatzkräfte gewählt. Trotzdem abschließen?'))return;
@@ -174,7 +195,7 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  .u{display:flex;gap:40px;margin-top:50px}.u div{flex:1;border-top:1px solid #000;padding-top:3px;font-size:9pt}
  .fuss{margin-top:20px;font-size:8pt;color:#666}@media print{body{margin:0}@page{margin:15mm}}</style></head><body>
  <div class="kopf"><div><div style="font-size:10pt">${h(s.org)}</div><h1>Einsatzbericht</h1></div><div style="text-align:right"><b style="font-size:14pt">Nr. ${h(s.nr)}</b><br>${fd(s.alarm)}</div></div>
- <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}</table>
+ <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
  <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
  <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
  <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?`<table class="t"><tr><th>#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th><th>Fahrzeug</th></tr>${s.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td><td>${h(k.fz)}</td></tr>`).join('')}</table>`:'–'}
@@ -204,7 +225,7 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const B=W-2*M;
  T(M,y+9,s.org||'',9);T(M,y+31,'Einsatzbericht',19,1);const nr='Nr. '+(s.nr||'');T(W-M-mw(nr,14,1),y+13,nr,14,1);const dt=fd(s.alarm);T(W-M-mw(dt,9),y+29,dt,9);
  y+=40;L(M,y,W-M,y,3,ROT);y+=6;
- H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf]],null,[1,0]);
+ H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
  H2('Lage / Meldung der Alarmierung');box(s.meldung);
  H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
  H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)tab([26,175,100,95,B-396],s.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Gruppenführer':'',k.fz]),['#','Name','Qualifikation','Funktion','Fahrzeug']);else{need(16);T(M,y+12,'–',10);y+=16}
@@ -252,9 +273,9 @@ async function mail(id){const s=arF(id),an=D.st.mail.trim(),bt='Einsatzbericht '
 // ---- Archiv ----
 function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2>${D.ar.length?`<table><tr><th>Nr.</th><th>Alarmierung</th><th>Ort</th><th>GF</th><th>Kräfte</th><th></th></tr>${D.ar.map(a=>`<tr><td><b>${h(a.nr)}</b></td><td>${fd(a.alarm)}</td><td>${h(a.ort)}</td><td>${h(a.gf)}</td><td>${a.kr.length}</td><td style="white-space:nowrap;text-align:right">${a.hoch?'<span class="hin" title="in SharePoint abgelegt '+fd(a.hoch)+'">☁✓</span> ':D.sp.cid?'<span class="hin" title="wartet auf Upload">☁…</span> ':''}${a.gesendet?'<span class="hin" title="versendet '+fd(a.gesendet)+'">✉✓</span> ':''}<button class="b s" onclick="zeig(arF('${a.id}'))">Öffnen</button> <button class="x" onclick="arDel('${a.id}')">🗑</button></td></tr>`).join('')}</table>`:'<div class="leer">Noch keine abgeschlossenen Einsätze.</div>'}</div>
 `}
-function rD(){$('#m').innerHTML=`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen nur in dieser App auf diesem iPad. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
+function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
- <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das iPad angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
+ <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
   <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte']]
    .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
@@ -308,9 +329,10 @@ let stT;const stG=()=>{clearTimeout(stT);stT=setTimeout(()=>sync(1),3000)};
 // Anmeldung: OAuth2-Autorisierungscode mit PKCE (App-Registrierung als „Single-Page-Anwendung“), ohne Bibliothek.
 // Token liegen getrennt von den Daten (nicht in Sicherungen). Ohne Netz/Anmeldung warten Berichte und werden später hochgeladen.
 // Gerätekennung (nicht in Sicherungen): je Gerät eine eigene Sicherungsdatei in SharePoint
-const GID=(()=>{let g=LS&&LS.getItem('einsatzdoku_geraet');if(!g){g='iPad-'+uid().slice(0,4).toUpperCase();if(LS)LS.setItem('einsatzdoku_geraet',g)}return g})();
+const GID=(()=>{let g=LS&&LS.getItem('einsatzdoku_geraet');if(!g){g='Tablet-'+uid().slice(0,4).toUpperCase();if(LS)LS.setItem('einsatzdoku_geraet',g)}return g})();
 const TK='einsatzdoku_tok',RU=location.origin+location.pathname,SC='openid profile offline_access Sites.Read.All Files.ReadWrite.All',GR='https://graph.microsoft.com/v1.0';
-const tokG=()=>{try{return JSON.parse(LS.getItem(TK))||{}}catch(e){return{}}},tokS=t=>{if(LS)LS.setItem(TK,JSON.stringify(t))};
+// Token liegt verschlüsselt mit den Daten (TOK), nicht in D und damit nie in Sicherungen
+const tokG=()=>TOK,tokS=t=>{TOK=t;sp()};
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const AU=()=>`https://login.microsoftonline.com/${encodeURIComponent(D.sp.tid)}/oauth2/v2.0/`;
 // Pfad relativ zur Dokumentbibliothek; vorangestellte Bibliotheksnamen oder kopierte SharePoint-Links werden abgeschnitten
@@ -320,6 +342,8 @@ function spStat(){const t=tokG(),w=D.ar.filter(a=>!a.hoch).length;
 async function spLogin(){if(!crypto.subtle)return alert('Anmeldung nur über HTTPS möglich.');
  const v=b64u(crypto.getRandomValues(new Uint8Array(32))),st=uid(),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
  LS.setItem(TK+'_pk',JSON.stringify({v,st,V}));
+ // Nach der Rückkehr von Microsoft ohne erneute PIN weiter (Schlüssel nur in sessionStorage, 10 min gültig, beim Laden sofort gelöscht)
+ sessionStorage.setItem(KRS,JSON.stringify({k:b64(await CS.exportKey('raw',DK)),n:NU,bis:Date.now()+6e5}));await SQ;
  location.href=AU()+'authorize?'+new URLSearchParams({client_id:D.sp.cid,response_type:'code',redirect_uri:RU,response_mode:'query',scope:SC,state:st,code_challenge:ch,code_challenge_method:'S256',prompt:'select_account'})}
 async function tokPost(p,alt){const r=await fetch(AU()+'token',{method:'POST',body:new URLSearchParams({client_id:D.sp.cid,scope:SC,...p})}),j=await r.json();
  if(!r.ok){const e=new Error(j.error_description||j.error||r.status);e.code=j.error;throw e}
@@ -365,7 +389,7 @@ async function jSync(at,P,mrg,out,fremd){for(let v=0;v<4;v++){let it=null,j={};
 async function stSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.stamm)}`,stMrg,stOut,j=>{if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return{n:x[0]+x[1],fremd:1}}});
  return a.fremd?(a.n?`, ${a.n} neue Stammdaten (Datei nur gelesen)`:''):a.hoch?', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:''):a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:''}
 // Einsatzarchiv auf allen Geräten: gemeinsame Datei im Berichte-Ordner; Einträge sind unveränderlich (Schlüssel id), Löschen als Löschvermerk (arX)
-const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','erstellt','org','hoch'];
+const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch'];
 const arPf=()=>D.sp.ziel+'/einsatzarchiv.json';
 const arOut=()=>({app:'einsatzdoku',art:'archiv',stand:ZT(),ar:D.ar.map(a=>{const o={};AF.forEach(k=>{if(a[k]!=null)o[k]=a[k]});return o}),del:D.arX||[]});
 function arMrg(j){let n=0,hoch=!j.ar;D.arX=D.arX||[];const dl=new Set(D.arX.map(x=>x.id));
@@ -378,7 +402,7 @@ function arMrg(j){let n=0,hoch=!j.ar;D.arX=D.arX||[];const dl=new Set(D.arX.map(
  D.ar.sort((a,b)=>(b.alarm||'').localeCompare(a.alarm||''));if(n)sp();return{n,hoch}}
 async function arSync(at,d){const a=await jSync(at,`${d}/root:/${pf(arPf())}`,arMrg,arOut);return a.n?`, Archiv: ${a.n} Änderung${a.n>1?'en':''} übernommen`:''}
 let SY=0;
-async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
+async function sync(still){if(!D||!DK||!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
  SY=1;let sch='Anmelden';const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
  try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
   sch='Suchen der SharePoint-Website';const d=await drv(at);let n=0,m='';
@@ -390,10 +414,70 @@ async function sync(still){if(!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLi
  catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
 addEventListener('online',()=>sync(1));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')sync(1)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){if(DK&&Date.now()-AK>ZL)return sperr();sync(1)}});
+
+// ---- Anmeldung / Sperre ----
+const fehl=()=>{try{return JSON.parse(LS.getItem(KF))||{n:0}}catch(e){return{n:0}}};
+const zMsg=t=>{const e=$('#zm');if(e)e.textContent=t};
+const zIn=(id,l,t,ac,x)=>`<div><label for="${id}">${l}</label><input id="${id}" type="${t}" autocomplete="${ac}" autocapitalize="off" autocorrect="off" spellcheck="false" ${x||''}></div>`;
+function rL(){$('#kopf').innerHTML='<h1>Einsatzdoku</h1>';zu();const L=NL(),w=(t,i)=>`<div class="k" style="max-width:460px;margin:24px auto"><h2>${t}</h2>${i}</div>`;
+ if(!L.length&&LS.getItem(KV))return $('#m').innerHTML=w('Zugang fehlt',`<p style="margin-top:0">Auf diesem Gerät liegen verschlüsselte Daten, aber keine Zugänge mehr. Die Daten lassen sich nicht mehr öffnen.</p><button class="b w" onclick="zReset()">App auf diesem Gerät zurücksetzen</button>`);
+ if(!L.length)return $('#m').innerHTML=w('Zugang einrichten',`<p style="margin-top:0">Ersten Gruppenführer für dieses Gerät anlegen. Jede Person legt ihre PIN oder ihr Passwort selbst fest (mindestens 6 Zeichen). Damit werden alle Daten auf dem Gerät verschlüsselt.</p>
+  <div class="g" style="grid-template-columns:1fr">${zIn('zn','Name (wie in den Stammdaten, z. B. Nachname, Vorname)','text','username')}${zIn('zp','PIN / Passwort','password','new-password')}${zIn('zp2','PIN / Passwort wiederholen','password','new-password',`onkeydown="if(event.key=='Enter')zEin()"`)}
+  <button class="b p w" onclick="zEin()">Anlegen und starten</button></div><p class="hin" id="zm"></p>`);
+ const z=LS.getItem(KZ);
+ $('#m').innerHTML=w('Anmelden',`<div class="g" style="grid-template-columns:1fr"><div><label for="zn">Gruppenführer</label><select id="zn">${L.map(u=>`<option ${u.n==z?'selected':''}>${h(u.n)}</option>`).join('')}</select></div>
+  ${zIn('zp','PIN / Passwort','password','current-password',`onkeydown="if(event.key=='Enter')zAn()"`)}<button class="b p w" id="zb" onclick="zAn()">Anmelden</button></div><p class="hin" id="zm"></p>
+  <details class="hin"><summary>PIN vergessen?</summary><p>Ein anderer Gruppenführer meldet sich an und setzt unter <b>Zugang &amp; Sicherung</b> eine neue PIN, die du selbst eintippst.</p>
+  <p>Ist niemand verfügbar, kann die App auf diesem Gerät zurückgesetzt werden. Ein laufender Einsatz und noch nicht abgelegte Berichte gehen dabei verloren; Stammdaten und Archiv kommen nach der Microsoft-Anmeldung aus SharePoint zurück.</p><button class="b s" onclick="zReset()">App zurücksetzen</button></details>`);
+ const f=fehl();if(f.bis>Date.now())zMsg(`Zu viele Fehlversuche – bitte bis ${new Date(f.bis).toLocaleTimeString("de-DE")} Uhr warten.`);setTimeout(()=>$('#zp')&&$('#zp').focus(),50)}
+async function zAn(){const L=NL(),n=$('#zn').value,u=L.find(x=>x.n==n),p=$('#zp').value,f=fehl();
+ if(f.bis>Date.now())return zMsg(`Zu viele Fehlversuche – bitte bis ${new Date(f.bis).toLocaleTimeString("de-DE")} Uhr warten.`);
+ if(!u||!p)return;$('#zb').disabled=1;zMsg('Prüfe …');
+ try{DK=await nOpen(u,p)}catch(e){f.n=(f.n||0)+1;if(f.n>=5)f.bis=Date.now()+Math.min(36e5,3e4*2**(f.n-5));LS.setItem(KF,JSON.stringify(f));$('#zp').value='';$('#zb').disabled=0;
+  return zMsg('PIN / Passwort falsch.'+(f.bis>Date.now()?` Nächster Versuch ab ${new Date(f.bis).toLocaleTimeString("de-DE")} Uhr.`:f.n>=3?` (${f.n} Fehlversuche, ab 5 folgt eine Wartezeit)`:''))}
+ LS.removeItem(KF);zOffen(n)}
+async function zEin(){const n=$('#zn').value.trim(),p=$('#zp').value;
+ if(!n)return zMsg('Bitte Namen eingeben.');if(p.length<6)return zMsg('PIN / Passwort: mindestens 6 Zeichen.');if(p!=$('#zp2').value)return zMsg('Die beiden Eingaben stimmen nicht überein.');
+ zMsg('Wird eingerichtet …');DK=await CS.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);NS([await nWrap(n,p)]);zOffen(n)}
+// Nach erfolgreicher Anmeldung: Daten entschlüsseln (beim ersten Mal alten, unverschlüsselten Stand übernehmen und danach löschen)
+async function zOffen(n){NU=n;LS.setItem(KZ,n);let j=null;const x=LS.getItem(KV);
+ if(x)try{j=JSON.parse(TDE.decode(await ent(DK,x)))}catch(e){DK=null;return alert('Daten konnten nicht entschlüsselt werden: '+e.message)}
+ if(!j){let t={};try{t=JSON.parse(LS.getItem(TK))||{}}catch(e){}j={d:JSON.parse(LS.getItem(K)||'null'),t}}
+ TOK=j.t||{};dIni(j.d);sp();await SQ;if(LS.getItem(KV)){LS.removeItem(K);LS.removeItem(TK)}
+ AK=Date.now();V='h';r();spCode().then(x=>{if(!x)sync(1)})}
+// Sperren: speichern abwarten, Seite neu laden (Schlüssel und Daten verlassen den Arbeitsspeicher)
+function sperr(){if(!DK)return;sp();DK=null;SQ.then(()=>location.replace(location.origin+location.pathname))}
+function zReset(){if(!confirm('App auf diesem Gerät zurücksetzen?\nAlle Daten und Zugänge auf diesem Gerät werden gelöscht (ein laufender Einsatz und noch nicht abgelegte Berichte gehen verloren).'))return;
+ if(prompt('Zur Bestätigung LÖSCHEN eingeben:')!='LÖSCHEN')return;[KV,KN,KF,KZ,K,TK,TK+'_pk'].forEach(k=>LS.removeItem(k));location.replace(location.origin+location.pathname)}
+// Zugänge verwalten (nur angemeldet): hinzufügen, eigene PIN ändern, PIN anderer neu setzen, entfernen
+function rZ(){const L=NL(),f=ZF,u=f&&f.a=='pin'?L[f.i]:null;
+ const fo=!f?'':`<div class="k" style="background:#f7f9fc;box-shadow:none;border:1px solid #dfe6f0"><h2 style="font-size:16px">${f.a=='neu'?'Gruppenführer hinzufügen':u.n==NU?'Eigene PIN ändern':'Neue PIN für '+h(u.n)}</h2>
+  ${u&&u.n!=NU?`<p class="hin" style="margin-top:0">Die neue PIN bitte von ${h(u.n)} selbst eintippen lassen.</p>`:f.a=='neu'?'<p class="hin" style="margin-top:0">Name eintragen, dann die neue Person ihre PIN selbst eintippen lassen.</p>':''}
+  <div class="g">${f.a=='neu'?`<div><label for="zfn">Name</label><input id="zfn" list="zfl" autocomplete="off"><datalist id="zfl">${KR().map(k=>`<option value="${h(k.name)}">`).join('')}</datalist></div>`:''}
+  ${u&&u.n==NU?zIn('zf0','Bisherige PIN','password','current-password'):''}${zIn('zf1','Neue PIN / Passwort (mind. 6 Zeichen)','password','new-password')}${zIn('zf2','Wiederholen','password','new-password')}</div>
+  <div class="zl" style="margin-top:12px"><button class="b p" onclick="zSp()">Speichern</button><button class="b" onclick="ZF=0;rD()">Abbrechen</button></div></div>`;
+ return `<div class="k"><h2>Zugang auf diesem Gerät <small>angemeldet: ${h(NU)}</small></h2>
+ <table>${L.map((x,i)=>`<tr><td><b>${h(x.n)}</b>${x.n==NU?' <span class="hin">(angemeldet)</span>':''}</td><td style="text-align:right;white-space:nowrap"><button class="b s" onclick="ZF={a:'pin',i:${i}};rD()">${x.n==NU?'PIN ändern':'PIN neu setzen'}</button>${x.n!=NU?` <button class="x" title="Zugang entfernen" onclick="zDel(${i})">🗑</button>`:''}</td></tr>`).join('')}</table>
+ ${fo}<div class="zl" style="margin-top:12px">${f?'':`<button class="b" onclick="ZF={a:'neu'};rD()">Gruppenführer hinzufügen</button>`}<button class="b" onclick="sperr()">Jetzt sperren</button></div>
+ <p class="hin">Die App sperrt sich nach ${ZL/6e4} Minuten ohne Bedienung und beim Tippen auf das Schloss. Zugänge gelten nur für dieses Gerät. Nach 5 falschen Eingaben folgt eine wachsende Wartezeit.</p></div>`}
+async function zSp(){const L=NL(),v=id=>($('#'+id)||{}).value||'',p=v('zf1');
+ if(p.length<6)return alert('PIN / Passwort: mindestens 6 Zeichen.');if(p!=v('zf2'))return alert('Die beiden Eingaben stimmen nicht überein.');
+ if(ZF.a=='neu'){const n=v('zfn').trim();if(!n)return alert('Name fehlt.');if(L.some(u=>u.n.toLowerCase()==n.toLowerCase()))return alert(`„${n}“ hat schon einen Zugang.`);L.push(await nWrap(n,p))}
+ else{const u=L[ZF.i];if(u.n==NU)try{await nOpen(u,v('zf0'))}catch(e){return alert('Bisherige PIN falsch.')}L[ZF.i]=await nWrap(u.n,p)}
+ NS(L);ZF=0;toast('Zugang gespeichert');rD()}
+function zDel(i){const L=NL();if(!confirm(`Zugang von „${L[i].n}“ auf diesem Gerät entfernen?`))return;L.splice(i,1);NS(L);rD()}
+['pointerdown','keydown','input'].forEach(t=>addEventListener(t,()=>{AK=Date.now()},true));
+setInterval(()=>{if(DK&&Date.now()-AK>ZL)sperr()},2e4);
+// Start: nach Rückkehr von der Microsoft-Anmeldung ggf. ohne PIN weiter, sonst Anmeldebildschirm
+async function boot(){if(!LS)return $('#m').innerHTML='<div class="k">Dieser Browser erlaubt hier keine lokale Speicherung. Die App bitte über das Symbol auf dem Startbildschirm öffnen.</div>';
+ if(!CS)return $('#m').innerHTML='<div class="k">Die App läuft nur über eine sichere Verbindung (HTTPS).</div>';
+ let rs=null;try{rs=JSON.parse(sessionStorage.getItem(KRS))}catch(e){}sessionStorage.removeItem(KRS);
+ if(rs&&rs.bis>Date.now()&&/[?&](code|error)=/.test(location.search)&&NL().some(u=>u.n==rs.n))try{DK=await dkI(ub64(rs.k));return zOffen(rs.n)}catch(e){DK=null}
+ rL()}
 
 addEventListener('keydown',e=>{if(e.key=='Escape')zu()});
 if('serviceWorker' in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-r();spCode().then(x=>{if(!x)sync(1)});if(!LS)alert('Achtung: Dieser Browser erlaubt hier keine lokale Speicherung – Eingaben gehen beim Schließen verloren.');
+boot();
 </script></body></html>
