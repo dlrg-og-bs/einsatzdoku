@@ -62,7 +62,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='16 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='17 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -204,10 +204,13 @@ function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E
  const s=snap(E);D.ar.unshift(s);D.e=null;sp();V='a';r();zeig(s);sync(1)}
 
 // ---- Dokument ----
+// Kräfte je Fahrzeug (Reihenfolge der Fahrzeuge), Rest „Ohne Fahrzeug“; ohne Fahrzeuge eine Liste ohne Überschrift
+function grp(s){const nm=new Set(s.fz.map(f=>f.name)),g=s.fz.map(f=>({t:f.name,u:[f.funk,f.kz].filter(Boolean).join(' · '),kr:s.kr.filter(k=>k.fz==f.name)})),r=s.kr.filter(k=>!nm.has(k.fz));
+ if(!s.fz.length)return[{t:'',kr:s.kr}];if(r.length)g.push({t:'Ohne Fahrzeug',u:'',kr:r});return g}
 function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=t=>h(t).replace(/\n/g,'<br>');
  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Einsatz ${h(s.nr)}</title><style>
  body{font:11pt/1.45 Arial,Helvetica,sans-serif;color:#000;max-width:780px;margin:24px auto;padding:0 20px}
- h1{font-size:18pt;margin:0}h2{font-size:12pt;margin:18px 0 6px;border-bottom:2px solid #e30613;padding-bottom:2px}
+ h1{font-size:18pt;margin:0}h2{font-size:12pt;margin:18px 0 6px;border-bottom:2px solid #e30613;padding-bottom:2px}h3{font-size:10.5pt;margin:12px 0 3px}h3 small{font-weight:400;color:#555}.leer{color:#666;font-size:9.5pt;padding:2px 6px}.kt{table-layout:fixed}.kt th:nth-child(2){width:42%}.kt th:nth-child(3){width:26%}
  .kopf{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid #e30613;padding-bottom:8px;margin-bottom:10px}
  table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:4px 6px;border-bottom:1px solid #ccc}
  .kv th{width:32%;font-weight:600;background:#f5f5f5}.t th{background:#f5f5f5}.box{border:1px solid #ccc;padding:8px;min-height:40px}
@@ -217,7 +220,7 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
  <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
  <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
- <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?`<table class="t"><tr><th>#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th><th>Fahrzeug</th></tr>${s.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td><td>${h(k.fz)}</td></tr>`).join('')}</table>`:'–'}
+ <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
  ${s.log.length?`<h2>Einsatzverlauf</h2><table class="t"><tr><th style="width:110px">Zeit</th><th>Meldung</th></tr>${s.log.map(l=>`<tr><td>${new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${h(l.txt)}${l.k?' <span style="color:#666;font-size:9pt">(nachträglich korrigiert)</span>':''}</td></tr>`).join('')}</table>`:''}
  <h2>Abschlussmeldung</h2><div class="box">${nl(s.abschluss)||'–'}</div>
  <div class="u"><div>Ort, Datum</div><div>Unterschrift Gruppenführer (${h(s.gf)})</div></div>
@@ -247,7 +250,8 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
  H2('Lage / Meldung der Alarmierung');box(s.meldung);
  H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
- H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)tab([26,175,100,95,B-396],s.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Gruppenführer':'',k.fz]),['#','Name','Qualifikation','Funktion','Fahrzeug']);else{need(16);T(M,y+12,'–',10);y+=16}
+ H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)grp(s).forEach(g=>{if(g.t){need(g.kr.length?54:34);y+=6;T(M,y+11,g.t,10.5,1);const z=(g.u?g.u+'  ':'')+`(${g.kr.length})`;T(M+mw(g.t,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16}
+  if(g.kr.length)tab([26,215,130,B-371],g.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Gruppenführer':'']),['#','Name','Qualifikation','Funktion']);else{T(M+6,y+11,'keine Kräfte zugeordnet',9,0,'0.4 0.4 0.4');y+=16}});else{need(16);T(M,y+12,'–',10);y+=16}
  if(s.log.length){H2('Einsatzverlauf');tab([85,B-85],s.log.map(l=>[new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),l.txt+(l.k?' (nachträglich korrigiert)':'')]),['Zeit','Meldung'])}
  H2('Abschlussmeldung');box(s.abschluss);
  need(70);y+=50;L(M,y,M+220,y,0.7,'0 0 0');L(W-M-220,y,W-M,y,0.7,'0 0 0');T(M,y+11,'Ort, Datum',8);T(W-M-220,y+11,'Unterschrift Gruppenführer ('+(s.gf||'')+')',8);
@@ -262,7 +266,8 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const xr=b.length;b+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${o.length+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
  const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;return u}
 const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.pdf`;
-const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}): ${s.kr.map(k=>k.name).join(', ')||'–'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
+const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
+  ${g.t?g.t+': ':''}${g.kr.map(k=>k.name).join('; ')||'–'}`).join(''):' –'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
 function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
  $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">PDF sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
 function zu(){$('#ov').classList.remove('on')}
