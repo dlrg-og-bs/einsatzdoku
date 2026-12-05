@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='13 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='14 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -286,7 +286,7 @@ function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2
 function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
-  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
+  <div class="g" style="grid-template-columns:1fr">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
    .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;D.sp.did=0;':''}${k=='site'||k=='ziel'?'D.sp.neuOrt=1;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"${k=='ziel'?' onchange="abl();rD()"':''}></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
