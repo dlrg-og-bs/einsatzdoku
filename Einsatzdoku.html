@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='12 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='13 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -287,7 +287,7 @@ function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p s
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
   <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
-   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;D.sp.did=0;':''}${k=='site'||k=='ziel'?'D.sp.neuOrt=1;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
+   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;D.sp.did=0;':''}${k=='site'||k=='ziel'?'D.sp.neuOrt=1;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"${k=='ziel'?' onchange="abl();rD()"':''}></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
   <p class="hin">Weiteres Gerät einrichten: <button class="b s" onclick="zLink()">Einrichtungslink teilen</button> – enthält nur diese Einstellungen, keine Daten und keine Zugangsdaten.</p>
@@ -378,7 +378,7 @@ async function spAuf(at){for(const k of['site','ziel']){const u=D.sp[k];if(!FL.t
  const it=await gf(at,`/shares/u!${b64u(TE.encode(u))}/driveItem?$select=name,folder,root,parentReference`),pr=it.parentReference||{};
  if(!it.folder)throw new Error('der Freigabelink zeigt nicht auf einen Ordner');
  const pd=it.root?'':decodeURIComponent((pr.path||'').replace(/^.*?root:\/?/,'')),o=it.root?'':(pd?pd+'/':'')+it.name,x=new URL(u),m=x.pathname.match(/\/(s|sites|t|teams)\/([^/?]+)/);
- D.sp.site=m?`${x.origin}/${/^t/.test(m[1])?'teams':'sites'}/${m[2]}`:x.origin;Object.assign(D.sp,{sid:0,did:pr.driveId||'',ziel:o,neuOrt:1});sp();
+ D.sp.site=m?`${x.origin}/${/^t/.test(m[1])?'teams':'sites'}/${m[2]}`:x.origin;Object.assign(D.sp,{sid:0,did:pr.driveId||'',ziel:o,neuOrt:1});abl();
  toast(`Freigabelink übernommen: Ordner „${o||'Bibliothek'}“`)}}
 async function drv(at){if(D.sp.did)return`/drives/${D.sp.did}`;if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
  D.sp.sid=(await gf(at,`/sites/${u.hostname}${m?':'+decodeURIComponent(m[0]):''}`)).id;sp()}return`/sites/${D.sp.sid}/drive`}
@@ -409,7 +409,10 @@ async function stSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.stamm)}
  return a.fremd?(a.n?`, ${a.n} neue Stammdaten (Datei nur gelesen)`:''):a.hoch?', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:''):a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:''}
 // Einsatzarchiv auf allen Geräten: gemeinsame Datei im Berichte-Ordner; Einträge sind unveränderlich (Schlüssel id), Löschen als Löschvermerk (arX)
 const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch'];
-const arPf=()=>D.sp.ziel+'/einsatzarchiv.json';
+// Ablage: PDFs direkt im Berichte-Ordner, alles Technische im Unterordner App-Daten (Archiv, Sicherungen; Stamm- und Zugangsdatei, sofern Standard)
+const DAT=()=>(D.sp.ziel||'').replace(/\/+$/,'')+'/App-Daten',arPf=()=>DAT()+'/einsatzarchiv.json';
+function abl(){const f=(x,n)=>x=='Einsatzdoku/'+n||new RegExp('/App-Daten/'+n.replace('.','[.]')+'$').test(x||'');
+ if(f(D.sp.stamm,'stammdaten.json'))D.sp.stamm=DAT()+'/stammdaten.json';if(f(D.sp.zug,'zugaenge.json'))D.sp.zug=DAT()+'/zugaenge.json';sp()}
 const arOut=()=>({app:'einsatzdoku',art:'archiv',stand:ZT(),ar:D.ar.map(a=>{const o={};AF.forEach(k=>{if(a[k]!=null)o[k]=a[k]});return o}),del:D.arX||[]});
 function arMrg(j){let n=0,hoch=!j.ar;D.arX=D.arX||[];const dl=new Set(D.arX.map(x=>x.id));
  (j.del||[]).forEach(x=>{if(!dl.has(x.id)){D.arX.push(x);dl.add(x.id)}});if(D.arX.length>(j.del||[]).length)hoch=true;
@@ -431,7 +434,7 @@ async function sync(still){if(!D||!DK||!D.sp.cid||!D.sp.tid||SY)return;if(!navig
   if(D.sp.stamm){sch=`Abgleich der Stammdaten-Datei „${D.sp.stamm}“`;m=await stSync(at,d)}
   if(D.sp.zug){sch=`Abgleich der Zugangs-Datei „${D.sp.zug}“`;m+=await zSync(at,d)}
   sch=`Abgleich des Einsatzarchivs „${arPf()}“`;m+=await arSync(at,d);
-  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(D.sp.ziel+'/Sicherung/Einsatzdoku_Sicherung_'+GID+'.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
+  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(DAT()+'/Sicherung/Einsatzdoku_Sicherung_'+GID+'.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
   set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
  catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}

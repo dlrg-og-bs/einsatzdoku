@@ -1,6 +1,6 @@
 // Offline-Cache: erst Netz (mit Zeitlimit, damit Updates ankommen), sonst Cache. Daten liegen nicht hier, sondern im localStorage.
 // Netzabrufe am HTTP-Cache vorbei (GitHub Pages erlaubt sonst 10 Minuten alte Stände).
-const C='einsatzdoku-v12',F=['./','Einsatzdoku.html','manifest.webmanifest','icon-180.png','icon-512.png'];
+const C='einsatzdoku-v13',F=['./','Einsatzdoku.html','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!='GET'||new URL(q.url).origin!=location.origin)return;
