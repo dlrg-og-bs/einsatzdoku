@@ -36,6 +36,8 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .b.w{width:100%;font-size:17px;min-height:50px}.b:active{filter:brightness(.92)}
 .b:disabled{opacity:.45}.zl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid #c8c8c8;background:#fff;border-radius:99px;padding:7px 14px;font-size:15px;min-height:38px;color:var(--t)}.chip:active{background:#eee}
+.chip.an{background:var(--ok);border-color:var(--ok);color:#fff}.chip.an::before{content:"✓ "}
+.bes{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.bes>span{flex:0 0 190px;font-size:16px}
 .kac{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
 .ka{border:1.5px solid #e0e0e0;background:#fff;border-radius:12px;padding:11px 13px;text-align:left;min-height:58px;color:var(--t)}
 .ka b{display:block;font-size:16px;font-weight:500}.ka span{font-size:13px;color:var(--m)}
@@ -60,7 +62,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='15 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='16 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -138,7 +140,7 @@ function rE(){
  const E=D.e;
  if(!E){V='h';return r()}
  if(NU&&!(E.von||[]).includes(NU)){(E.von=E.von||[]).push(NU);sp()}// wer am Einsatz dokumentiert hat
- const krA=Object.keys(E.kr),fzO=E.fz.map(id=>`<option value="${id}">${h(fzN(id).name)}</option>`).join('');
+ const krA=Object.keys(E.kr);
  $('#m').innerHTML=`
  <div class="k"><h2>Einsatzdaten <span class="st">läuft</span></h2><div class="g">
   <div class="req"><label>Einsatznummer</label><input data-f="nr" value="${h(E.nr)}" placeholder="z. B. 2026-0815"></div>
@@ -156,7 +158,7 @@ function rE(){
  <div class="k"><h2>Einsatzkräfte im Dienst <small>${krA.length} Kräfte – antippen zum Wählen</small></h2>
   <input id="ks" placeholder="Suchen …" oninput="kf(this.value)" style="margin-bottom:8px">
   ${KR().length?`<div class="kac" id="kac">${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Gruppenführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
-  ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><table>${krA.map(id=>`<tr><td>${h(krN(id).name)}</td><td style="width:45%"><select onchange="D.e.kr['${id}'].fz=this.value;sp()"><option value="">–</option>${fzO.replace(`value="${E.kr[id].fz}"`,`value="${E.kr[id].fz}" selected`)}</select></td></tr>`).join('')}</table>`:''}
+  ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><div class="hin">Fahrzeug antippen zum Zuordnen, nochmals antippen zum Lösen.</div>${krA.map(id=>`<div class="bes"><span>${h(krN(id).name)}</span><div class="zl">${E.fz.map(f=>`<button class="chip ${E.kr[id].fz==f?'an':''}" onclick="bFz('${id}','${f}')">${h(fzN(f).name)}</button>`).join('')}</div></div>`).join('')}`:''}
  </div>
 
  <div class="k"><h2>Lagemeldungen / Einsatzverlauf</h2>
@@ -176,6 +178,7 @@ function rE(){
 }
 function gfW(v){D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
 function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
+function bFz(k,f){const e=D.e.kr[k];if(!e)return;e.fz=e.fz==f?'':f;sp();const y=scrollY,q=$('#ks').value;rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Gruppenführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function kf(q){q=q.toLowerCase();document.querySelectorAll('#kac .ka').forEach(b=>b.style.display=b.dataset.n.includes(q)?'':'none')}
 function lg(t){const i=$('#lt');t=t||i.value.trim();if(!t)return;D.e.log.push({t:new Date().toISOString(),txt:t});LE=-1;sp();lgR()}
