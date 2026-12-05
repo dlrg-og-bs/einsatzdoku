@@ -62,17 +62,17 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='17 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='18 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
-// Vorgabe-Ablage (Kanal-Bibliothek „Einsatztablet“): PDFs in AO, Technisches in AO/App-Daten
-const AO='Einsatz Tablet/Software/Einsatzdokumentation',AD=AO+'/App-Daten';
+// Vorgabe-Ablage (Kanal-Bibliothek „Einsatztablet“): PDFs in AO, Technisches in AO/App-Daten; AA = frühere Vorgaben (werden einmalig umgestellt)
+const AO='Einsatz Tablet/Software/Berichte/Einsatzdokumentation',AD=AO+'/App-Daten',A15='Einsatz Tablet/Software/Einsatzdokumentation',AA=[A15,A15+'/Berichte'];
 const SPD=()=>({tid:'',cid:'',site:'',stamm:AD+'/stammdaten.json',ziel:AO,zug:AD+'/zugaenge.json',sich:true});
 function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm=AD+'/stammdaten.json'}if(D.sp.zug==null)D.sp.zug=AD+'/zugaenge.json';
  // einmalig: bisherige Ablagepfade auf die Vorgabe umstellen (Einsatzdokumentation bzw. …/Berichte; alte Standardpfade nur bei noch nicht verbundenen Geräten)
- if(!D.sp.abl15){const z=(D.sp.ziel||'').replace(/\/+$/,'');if(z==AO||z==AO+'/Berichte'||z=='Einsatzdoku/Berichte'&&!D.sp.cid){if(z!=AO){D.sp.ziel=AO;D.sp.neuOrt=1}
-  ['stammdaten.json','zugaenge.json'].forEach((n,i)=>{const k=i?'zug':'stamm';if(['Einsatzdoku/'+n,AO+'/Berichte/App-Daten/'+n,'Einsatzdoku/Berichte/App-Daten/'+n].includes(D.sp[k]))D.sp[k]=AD+'/'+n})}D.sp.abl15=1}
+ if(!D.sp.abl16){const z=(D.sp.ziel||'').replace(/\/+$/,''),al=[...AA,'Einsatzdoku/Berichte'];if(z==AO||AA.includes(z)||z=='Einsatzdoku/Berichte'&&!D.sp.cid&&!D.sp.abl15){if(z!=AO){D.sp.ziel=AO;D.sp.neuOrt=1}
+  ['stammdaten.json','zugaenge.json'].forEach((n,i)=>{const k=i?'zug':'stamm';if(['Einsatzdoku/'+n,...al.map(x=>x+'/App-Daten/'+n)].includes(D.sp[k]))D.sp[k]=AD+'/'+n})}D.sp.abl16=1}
  saub()}
 
 // ---- Zugang: persönliche PIN je Gruppenführer, Daten auf dem Gerät verschlüsselt ----
