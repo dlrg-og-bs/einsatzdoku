@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='11 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='12 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -286,8 +286,8 @@ function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2
 function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
-  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
-   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
+  <div class="g">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
+   .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;D.sp.did=0;':''}${k=='site'||k=='ziel'?'D.sp.neuOrt=1;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
   <p class="hin">Weiteres Gerät einrichten: <button class="b s" onclick="zLink()">Einrichtungslink teilen</button> – enthält nur diese Einstellungen, keine Daten und keine Zugangsdaten.</p>
@@ -372,7 +372,15 @@ async function tok(){const t=tokG();if(t.at&&Date.now()<t.ex)return t.at;if(!t.r
 async function gf(at,u,o={}){const r=await fetch(GR+u,{...o,headers:{Authorization:'Bearer '+at,...(o.headers||{})}});
  if(!r.ok){let m='HTTP '+r.status;try{const e=(await r.json()).error;m=e.code=='itemNotFound'||r.status==404?'nicht gefunden':e.code=='accessDenied'||r.status==403?'kein Zugriff':e.message}catch(e){}throw Object.assign(new Error(m),{st:r.status})}return r.status==204?null:r.json()}
 // Laufwerk: Dokumentbibliothek der SharePoint-Website oder eigenes OneDrive
-async function drv(at){if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
+// Freigabelink (https://….sharepoint.com/:f:/s/Website/…) im Feld Website oder Berichtsordner: über Graph auflösen → Website, Bibliothek (did), Ordner
+const FL=/^https:\/\/[\w-]+\.sharepoint\.com\/:[a-z]:\//i;
+async function spAuf(at){for(const k of['site','ziel']){const u=D.sp[k];if(!FL.test(u||''))continue;
+ const it=await gf(at,`/shares/u!${b64u(TE.encode(u))}/driveItem?$select=name,folder,root,parentReference`),pr=it.parentReference||{};
+ if(!it.folder)throw new Error('der Freigabelink zeigt nicht auf einen Ordner');
+ const pd=it.root?'':decodeURIComponent((pr.path||'').replace(/^.*?root:\/?/,'')),o=it.root?'':(pd?pd+'/':'')+it.name,x=new URL(u),m=x.pathname.match(/\/(s|sites|t|teams)\/([^/?]+)/);
+ D.sp.site=m?`${x.origin}/${/^t/.test(m[1])?'teams':'sites'}/${m[2]}`:x.origin;Object.assign(D.sp,{sid:0,did:pr.driveId||'',ziel:o,neuOrt:1});sp();
+ toast(`Freigabelink übernommen: Ordner „${o||'Bibliothek'}“`)}}
+async function drv(at){if(D.sp.did)return`/drives/${D.sp.did}`;if(!D.sp.site)return'/me/drive';if(!D.sp.sid){const u=new URL(D.sp.site),m=u.pathname.match(/^\/(sites|teams)\/[^/]+/);
  D.sp.sid=(await gf(at,`/sites/${u.hostname}${m?':'+decodeURIComponent(m[0]):''}`)).id;sp()}return`/sites/${D.sp.sid}/drive`}
 // Stammdaten-Datei in SharePoint: gemeinsamer Stand aller Geräte. Je Eintrag (Schlüssel = Name) gewinnt der neueste Zeitstempel.
 // Schreiben mit If-Match/eTag, damit gleichzeitige Änderungen zweier Geräte nicht verloren gehen (bei Konflikt neu lesen und mischen).
@@ -416,7 +424,9 @@ let SY=0;
 async function sync(still){if(!D||!DK||!D.sp.cid||!D.sp.tid||SY)return;if(!navigator.onLine){if(!still)toast('Kein Netz – Abgleich folgt später');return}
  SY=1;let sch='Anmelden';const set=t=>{D.sp.msg=t;D.sp.zeit=new Date().toISOString();sp()};if(!still)toast('Abgleich mit SharePoint …');
  try{const at=await tok();if(!at){set('nicht angemeldet');if(!still)toast('Bitte bei Microsoft anmelden');return}
+  sch='Auflösen des Freigabelinks';await spAuf(at);
   sch='Suchen der SharePoint-Website';const d=await drv(at);let n=0,m='';
+  if(D.sp.neuOrt){D.ar.forEach(a=>delete a.hoch);D.sp.neuOrt=0;sp()}// neuer Ablageort: alle Berichte dort ablegen
   for(const s of D.ar.filter(a=>!a.hoch)){sch=`Ablegen von „${D.sp.ziel}/${dn(s)}“`;await gf(at,`${d}/root:/${pf(D.sp.ziel+'/'+dn(s))}:/content`,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:pdf(s)});s.hoch=new Date().toISOString();n++;sp()}
   if(D.sp.stamm){sch=`Abgleich der Stammdaten-Datei „${D.sp.stamm}“`;m=await stSync(at,d)}
   if(D.sp.zug){sch=`Abgleich der Zugangs-Datei „${D.sp.zug}“`;m+=await zSync(at,d)}
@@ -439,7 +449,7 @@ const NA=()=>NL().filter(u=>!u.del),WL=()=>{try{return JSON.parse(LS.getItem(KW)
 async function wrapAll(){if(!DK)return;const W=WL(),o={},raw=await CS.exportKey('raw',DK);
  for(const u of NA())if(u.k)o[u.n]=W[u.n]&&W[u.n].k==u.k?W[u.n]:{k:u.k,w:b64(await CS.encrypt(RSA,await CS.importKey('spki',ub64(u.k),RSA,false,['encrypt']),raw))};
  LS.setItem(KW,JSON.stringify(o))}
-const VBF=[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['zug','Gemeinsame Zugangs-Datei','Einsatzdoku/zugaenge.json']];
+const VBF=[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['zug','Gemeinsame Zugangs-Datei','Einsatzdoku/zugaenge.json']];
 function rL(){$('#kopf').innerHTML='<h1>Einsatzdoku</h1>';zu();const L=NA(),w=(t,i)=>`<div class="k" style="max-width:460px;margin:24px auto"><h2>${t}</h2>${i}</div>`,vb={zug:'Einsatzdoku/zugaenge.json',...VB()};
  const lad=t=>w(t,`<p style="margin-top:0">Vorhandene Zugänge aus SharePoint laden. Am einfachsten den <b>Einrichtungslink</b> vom anderen Gerät öffnen (dort: Zugang &amp; Sicherung → SharePoint), dann sind die Felder schon ausgefüllt.</p>
   <div class="g" style="grid-template-columns:1fr">${VBF.map(([k,l,p])=>`<div><label for="vb_${k}">${l}</label><input id="vb_${k}" value="${h(vb[k]||'')}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`).join('')}
@@ -481,7 +491,7 @@ async function zOffen(n,sw){NU=n;LS.setItem(KZ,n);let j=null;const x=LS.getItem(
 // Neues Gerät: SharePoint-Werte merken (nicht geheim), bei Microsoft anmelden; nach der Rückkehr lädt zLaden() die Zugänge
 function zVor(){const o={...SPD(),...VB()};VBF.forEach(([k])=>o[k]=$('#vb_'+k).value.trim());if(!o.tid||!o.cid)return alert('Bitte Tenant-ID und Client-ID eintragen (oder den Einrichtungslink öffnen).');if(!o.zug)return alert('Bitte die Zugangs-Datei angeben.');
  LS.setItem(KVB,JSON.stringify(o));dIni(null);Object.assign(D.sp,o);spLogin()}
-async function zLaden(){zMsg('Zugänge werden geladen …');try{const at=await tok();if(!at)throw new Error('nicht angemeldet');const d=await drv(at);let it=null;
+async function zLaden(){zMsg('Zugänge werden geladen …');try{const at=await tok();if(!at)throw new Error('nicht angemeldet');await spAuf(at);const d=await drv(at);let it=null;
  try{it=await gf(at,`${d}/root:/${pf(D.sp.zug)}`)}catch(e){if(e.st!=404)throw e}
  if(!it)return alert(`In SharePoint gibt es noch keine Zugänge („${D.sp.zug}“). Auf dem anderen Gerät einmal mit der neuen Version anmelden und „Jetzt synchronisieren“ tippen.`),rL();
  const a=zMrg(await(await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).json());rL();toast(`${a.n} Zug${a.n==1?'ang':'änge'} aus SharePoint geladen`)}
@@ -494,7 +504,7 @@ function zMrg(j){const L=NL(),ix=new Map(L.map(u=>[u.n.toLowerCase(),u])),rs=new
 const zOut=()=>({app:'einsatzdoku',art:'zugaenge',stand:ZT(),u:NL().filter(u=>u.k||u.del).map(({n,s,i,k,p,t,del})=>del?{n,del:1,t}:{n,s,i,k,p,t})});
 async function zSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.zug)}`,zMrg,zOut);await wrapAll();return a.n?`, Zugänge: ${a.n} übernommen`:''}
 // Einrichtungslink: SharePoint-Werte (keine Geheimnisse, keine Daten) als Adresszusatz für ein weiteres Gerät
-async function zLink(){const o={};['tid','cid','site','stamm','ziel','zug'].forEach(k=>o[k]=D.sp[k]||'');if(!o.tid||!o.cid)return alert('Erst Tenant-ID und Client-ID eintragen.');
+async function zLink(){const o={};['tid','cid','site','did','stamm','ziel','zug'].forEach(k=>o[k]=D.sp[k]||'');if(!o.tid||!o.cid)return alert('Erst Tenant-ID und Client-ID eintragen.');
  const u=RU+'#sp='+b64u(TE.encode(JSON.stringify(o)));
  if(navigator.share)try{await navigator.share({title:'Einsatzdoku einrichten',url:u});return}catch(e){if(e.name=='AbortError')return}
  if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>toast('Einrichtungslink kopiert'),()=>prompt('Einrichtungslink:',u));else prompt('Einrichtungslink:',u)}
@@ -528,7 +538,8 @@ function lnkP(x){const o=JSON.parse(TDE.decode(ub64(x.replace(/-/g,'+').replace(
  if(!/^[\w.-]{3,80}$/.test(o.tid||'')||!/^[\w-]{8,80}$/.test(o.cid||''))throw new Error('Tenant-ID oder Client-ID fehlt/ungültig');
  if(o.site&&!/^https:\/\/[\w-]+\.sharepoint\.com(\/[\p{L}\p{N}_%. \/-]*)?$/iu.test(o.site))throw new Error('Website muss eine …sharepoint.com-Adresse sein');
  ['stamm','ziel','zug'].forEach(k=>{if(o[k]&&!pf.test(o[k]))throw new Error('Pfad ungültig: '+k)});
- ['tid','cid','site','stamm','ziel','zug'].forEach(k=>{if(typeof o[k]=='string')r[k]=o[k]});return r}
+ if(o.did&&!/^[\w!-]{10,200}$/.test(o.did))throw new Error('Bibliotheks-ID ungültig');
+ ['tid','cid','site','did','stamm','ziel','zug'].forEach(k=>{if(typeof o[k]=='string')r[k]=o[k]});return r}
 // Start: Einrichtungslink übernehmen; nach Rückkehr von der Microsoft-Anmeldung ggf. ohne PIN weiter bzw. Zugänge laden; sonst Anmeldebildschirm
 async function boot(){if(!LS)return $('#m').innerHTML='<div class="k">Dieser Browser erlaubt hier keine lokale Speicherung. Die App bitte über das Symbol auf dem Startbildschirm öffnen.</div>';
  if(!CS)return $('#m').innerHTML='<div class="k">Die App läuft nur über eine sichere Verbindung (HTTPS).</div>';
