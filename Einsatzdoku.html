@@ -60,12 +60,18 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='14 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='15 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
-const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',zug:'Einsatzdoku/zugaenge.json',sich:true});
-function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}if(D.sp.zug==null)D.sp.zug='Einsatzdoku/zugaenge.json';saub()}
+// Vorgabe-Ablage (Kanal-Bibliothek „Einsatztablet“): PDFs in AO, Technisches in AO/App-Daten
+const AO='Einsatz Tablet/Software/Einsatzdokumentation',AD=AO+'/App-Daten';
+const SPD=()=>({tid:'',cid:'',site:'',stamm:AD+'/stammdaten.json',ziel:AO,zug:AD+'/zugaenge.json',sich:true});
+function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm=AD+'/stammdaten.json'}if(D.sp.zug==null)D.sp.zug=AD+'/zugaenge.json';
+ // einmalig: bisherige Ablagepfade auf die Vorgabe umstellen (Einsatzdokumentation bzw. …/Berichte; alte Standardpfade nur bei noch nicht verbundenen Geräten)
+ if(!D.sp.abl15){const z=(D.sp.ziel||'').replace(/\/+$/,'');if(z==AO||z==AO+'/Berichte'||z=='Einsatzdoku/Berichte'&&!D.sp.cid){if(z!=AO){D.sp.ziel=AO;D.sp.neuOrt=1}
+  ['stammdaten.json','zugaenge.json'].forEach((n,i)=>{const k=i?'zug':'stamm';if(['Einsatzdoku/'+n,AO+'/Berichte/App-Daten/'+n,'Einsatzdoku/Berichte/App-Daten/'+n].includes(D.sp[k]))D.sp[k]=AD+'/'+n})}D.sp.abl15=1}
+ saub()}
 
 // ---- Zugang: persönliche PIN je Gruppenführer, Daten auf dem Gerät verschlüsselt ----
 // Zufälliger Datenschlüssel DK (AES-GCM 256) verschlüsselt D und das Microsoft-Token (KV). Je Person liegt DK mit einem
@@ -286,7 +292,7 @@ function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2
 function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
-  <div class="g" style="grid-template-columns:1fr">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['ziel','Ordner für Berichte','Einsatzdoku/Berichte'],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)','Einsatzdoku/stammdaten.json'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)','Einsatzdoku/zugaenge.json']]
+  <div class="g" style="grid-template-columns:1fr">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['ziel','Ordner für Berichte',AO],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)',AD+'/stammdaten.json'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)',AD+'/zugaenge.json']]
    .map(([k,l,p])=>`<div><label>${l}</label><input value="${h(D.sp[k])}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="D.sp['${k}']=this.value.trim();${k=='site'?'D.sp.sid=0;D.sp.did=0;':''}${k=='site'||k=='ziel'?'D.sp.neuOrt=1;':''}${k=='stamm'?'D.sp.stammGesetzt=1;':''}sp()"${k=='ziel'?' onchange="abl();rD()"':''}></div>`).join('')}
    <div style="align-self:end"><label style="display:flex;gap:10px;align-items:center;color:var(--t);font-size:16px;margin:0 0 12px"><input type="checkbox" style="width:22px;height:22px" ${D.sp.sich?'checked':''} onchange="D.sp.sich=this.checked;sp()">Sicherung automatisch mit ablegen</label></div></div>
   <p class="hin">${spStat()}</p>
@@ -452,8 +458,8 @@ const NA=()=>NL().filter(u=>!u.del),WL=()=>{try{return JSON.parse(LS.getItem(KW)
 async function wrapAll(){if(!DK)return;const W=WL(),o={},raw=await CS.exportKey('raw',DK);
  for(const u of NA())if(u.k)o[u.n]=W[u.n]&&W[u.n].k==u.k?W[u.n]:{k:u.k,w:b64(await CS.encrypt(RSA,await CS.importKey('spki',ub64(u.k),RSA,false,['encrypt']),raw))};
  LS.setItem(KW,JSON.stringify(o))}
-const VBF=[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['zug','Gemeinsame Zugangs-Datei','Einsatzdoku/zugaenge.json']];
-function rL(){$('#kopf').innerHTML='<h1>Einsatzdoku</h1>';zu();const L=NA(),w=(t,i)=>`<div class="k" style="max-width:460px;margin:24px auto"><h2>${t}</h2>${i}</div>`,vb={zug:'Einsatzdoku/zugaenge.json',...VB()};
+const VBF=[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['zug','Gemeinsame Zugangs-Datei',AD+'/zugaenge.json']];
+function rL(){$('#kopf').innerHTML='<h1>Einsatzdoku</h1>';zu();const L=NA(),w=(t,i)=>`<div class="k" style="max-width:460px;margin:24px auto"><h2>${t}</h2>${i}</div>`,vb={zug:AD+'/zugaenge.json',...VB()};
  const lad=t=>w(t,`<p style="margin-top:0">Vorhandene Zugänge aus SharePoint laden. Am einfachsten den <b>Einrichtungslink</b> vom anderen Gerät öffnen (dort: Zugang &amp; Sicherung → SharePoint), dann sind die Felder schon ausgefüllt.</p>
   <div class="g" style="grid-template-columns:1fr">${VBF.map(([k,l,p])=>`<div><label for="vb_${k}">${l}</label><input id="vb_${k}" value="${h(vb[k]||'')}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`).join('')}
   <button class="b p w" onclick="zVor()">Bei Microsoft anmelden und Zugänge laden</button></div>`);
@@ -507,7 +513,7 @@ function zMrg(j){const L=NL(),ix=new Map(L.map(u=>[u.n.toLowerCase(),u])),rs=new
 const zOut=()=>({app:'einsatzdoku',art:'zugaenge',stand:ZT(),u:NL().filter(u=>u.k||u.del).map(({n,s,i,k,p,t,del})=>del?{n,del:1,t}:{n,s,i,k,p,t})});
 async function zSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.zug)}`,zMrg,zOut);await wrapAll();return a.n?`, Zugänge: ${a.n} übernommen`:''}
 // Einrichtungslink: SharePoint-Werte (keine Geheimnisse, keine Daten) als Adresszusatz für ein weiteres Gerät
-async function zLink(){const o={};['tid','cid','site','did','stamm','ziel','zug'].forEach(k=>o[k]=D.sp[k]||'');if(!o.tid||!o.cid)return alert('Erst Tenant-ID und Client-ID eintragen.');
+async function zLink(){const o={},v=SPD();['tid','cid','site','did','stamm','ziel','zug'].forEach(k=>o[k]=D.sp[k]||v[k]||'');if(!o.tid||!o.cid)return alert('Erst Tenant-ID und Client-ID eintragen.');
  const u=RU+'#sp='+b64u(TE.encode(JSON.stringify(o)));
  if(navigator.share)try{await navigator.share({title:'Einsatzdoku einrichten',url:u});return}catch(e){if(e.name=='AbortError')return}
  if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>toast('Einrichtungslink kopiert'),()=>prompt('Einrichtungslink:',u));else prompt('Einrichtungslink:',u)}
