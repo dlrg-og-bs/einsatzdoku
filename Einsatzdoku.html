@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Sicherheitsrichtlinie: Datenverbindungen nur zur App selbst und zu Microsoft (Graph, Anmeldung, SharePoint-Downloads) – eingeschleuster Code kann keine Daten an fremde Server schicken -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Einsatzdoku"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#e30613">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
@@ -58,12 +60,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='10 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='11 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
 const SPD=()=>({tid:'',cid:'',site:'',stamm:'Einsatzdoku/stammdaten.json',ziel:'Einsatzdoku/Berichte',zug:'Einsatzdoku/zugaenge.json',sich:true});
-function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}if(D.sp.zug==null)D.sp.zug='Einsatzdoku/zugaenge.json'}
+function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},e:null,ar:[]};D.sp=D.sp||SPD();if(!D.sp.pdf){D.ar.forEach(a=>delete a.hoch);D.sp.pdf=1}if(!D.sp.stamm&&!D.sp.stammGesetzt){D.sp.stamm='Einsatzdoku/stammdaten.json'}if(D.sp.zug==null)D.sp.zug='Einsatzdoku/zugaenge.json';saub()}
 
 // ---- Zugang: persönliche PIN je Gruppenführer, Daten auf dem Gerät verschlüsselt ----
 // Zufälliger Datenschlüssel DK (AES-GCM 256) verschlüsselt D und das Microsoft-Token (KV). Je Person liegt DK mit einem
@@ -86,7 +88,11 @@ async function nOpen(u,pin){const uk=await kek(pin,ub64(u.s),u.i);return u.k?ent
 // Speichern: verschlüsselt, in Reihenfolge (SQ), Stand zum Zeitpunkt des Aufrufs
 const sp=()=>{if(!DK||!LS)return;const k=DK,s=JSON.stringify({d:D,t:TOK});SQ=SQ.then(()=>ver(k,TE.encode(s))).then(x=>LS.setItem(KV,x)).catch(e=>alert('Speichern fehlgeschlagen: '+e.message))};
 const uid=()=>Math.random().toString(36).slice(2,10);
-const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Kennungen landen in onclick-Attributen: nur Buchstaben, Ziffern, _ und - zulassen (Schutz gegen eingeschleusten Code aus geteilten Dateien/Sicherungen)
+const IDR=/^[\w-]{1,40}$/,arOk=e=>e&&IDR.test(e.id)&&Array.isArray(e.kr)&&Array.isArray(e.fz)&&Array.isArray(e.log);
+function saub(){const fx=L=>(L||[]).forEach(x=>{if(!IDR.test(x.id))x.id=uid()});fx(D.st.kr);fx(D.st.fz);D.ar=(D.ar||[]).filter(arOk);
+ if(D.e&&(!IDR.test(D.e.id)||Object.keys(D.e.kr||{}).some(k=>!IDR.test(k))||(D.e.fz||[]).some(k=>!IDR.test(k))))D.e=null}
 const jetzt=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
 const fd=v=>v?new Date(v).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'–';
 const fz=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
@@ -290,7 +296,7 @@ function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p s
 function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?`+(D.sp.cid?'\nEr wird auf allen Geräten gelöscht (die PDF-Datei in SharePoint bleibt).':'')+'\nDas kann nicht rückgängig gemacht werden.')){(D.arX=D.arX||[]).push({id,t:ZT()});D.ar=D.ar.filter(x=>x.id!=id);sp();stG();r()}}
 function exp(){datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',JSON.stringify(D,null,1),'application/json').then(ok=>{if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}})}
 function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);
- if(j.st&&j.ar){if(!confirm('Sicherung einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.'))return;D=j;D.sp=D.sp||SPD();sp();r();toast('Sicherung eingespielt');return}
+ if(j.st&&j.ar){if(!confirm('Sicherung einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.'))return;dIni(j);sp();r();toast('Sicherung eingespielt');return}
  const x=stImp(j);if(x){sp();r();toast(`${x[0]} Kräfte und ${x[1]} Fahrzeuge übernommen`);return}
  alert('Unbekanntes Dateiformat.')}).catch(e=>alert('Datei konnte nicht gelesen werden: '+e.message));i.value=''}
 // Stammdaten übernehmen (neue Namen ergänzen, vorhandene bleiben): daten.json der Einheitsqualifikation
@@ -401,7 +407,7 @@ function arMrg(j){let n=0,hoch=!j.ar;D.arX=D.arX||[];const dl=new Set(D.arX.map(
  (j.del||[]).forEach(x=>{if(!dl.has(x.id)){D.arX.push(x);dl.add(x.id)}});if(D.arX.length>(j.del||[]).length)hoch=true;
  const vor=D.ar.length;D.ar=D.ar.filter(a=>!dl.has(a.id));n+=vor-D.ar.length;
  const ix=new Map(D.ar.map(a=>[a.id,a])),rs=new Set();
- (j.ar||[]).forEach(e=>{rs.add(e.id);if(dl.has(e.id)){hoch=true;return}const l=ix.get(e.id);
+ (j.ar||[]).filter(arOk).forEach(e=>{rs.add(e.id);if(dl.has(e.id)){hoch=true;return}const l=ix.get(e.id);
   if(!l){D.ar.push(e);n++}else if(e.hoch&&!l.hoch)l.hoch=e.hoch;else if(l.hoch&&!e.hoch)hoch=true});
  D.ar.forEach(a=>{if(!rs.has(a.id))hoch=true});
  D.ar.sort((a,b)=>(b.alarm||'').localeCompare(a.alarm||''));if(n)sp();return{n,hoch}}
@@ -439,7 +445,7 @@ function rL(){$('#kopf').innerHTML='<h1>Einsatzdoku</h1>';zu();const L=NA(),w=(t
   <div class="g" style="grid-template-columns:1fr">${VBF.map(([k,l,p])=>`<div><label for="vb_${k}">${l}</label><input id="vb_${k}" value="${h(vb[k]||'')}" placeholder="${p}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`).join('')}
   <button class="b p w" onclick="zVor()">Bei Microsoft anmelden und Zugänge laden</button></div>`);
  if(!L.length&&LS.getItem(KV))return $('#m').innerHTML=w('Zugang fehlt',`<p style="margin-top:0">Auf diesem Gerät liegen verschlüsselte Daten, aber keine Zugänge. Entweder die Zugänge aus SharePoint laden oder die App zurücksetzen.</p><button class="b w" onclick="zReset()">App auf diesem Gerät zurücksetzen</button>`)+lad('Zugänge aus SharePoint laden')+'<p class="hin" id="zm" style="text-align:center"></p>';
- if(!L.length)return $('#m').innerHTML=lad('Schon auf einem anderen Gerät angelegt?')+w('Neu: ersten Zugang anlegen',`<p style="margin-top:0">Nur wenn es noch keine Zugänge gibt. Jede Person legt ihre PIN oder ihr Passwort selbst fest (mindestens 6 Zeichen). Damit werden alle Daten auf dem Gerät verschlüsselt.</p>
+ if(!L.length)return $('#m').innerHTML=lad('Schon auf einem anderen Gerät angelegt?')+w('Neu: ersten Zugang anlegen',`<p style="margin-top:0">Nur wenn es noch keine Zugänge gibt. Jede Person legt ihre PIN oder ihr Passwort selbst fest (mindestens 8 Zeichen, mit mindestens einem Buchstaben). Damit werden alle Daten auf dem Gerät verschlüsselt.</p>
   <div class="g" style="grid-template-columns:1fr">${zIn('zn','Name (wie in den Stammdaten, z. B. Nachname, Vorname)','text','username')}${zIn('zp','PIN / Passwort','password','new-password')}${zIn('zp2','PIN / Passwort wiederholen','password','new-password',`onkeydown="if(event.key=='Enter')zEin()"`)}
   <button class="b w" onclick="zEin()">Anlegen und starten</button></div>`)+'<p class="hin" id="zm" style="text-align:center"></p>';
  const z=LS.getItem(KZ);
@@ -454,23 +460,24 @@ async function zAn(){const n=$('#zn').value,u=NA().find(x=>x.n==n),p=$('#zp').va
  if(!u||!p)return;$('#zb').disabled=1;zMsg('Prüfe …');
  try{x=await nOpen(u,p)}catch(e){f.n=(f.n||0)+1;if(f.n>=5)f.bis=Date.now()+Math.min(36e5,3e4*2**(f.n-5));LS.setItem(KF,JSON.stringify(f));$('#zp').value='';$('#zb').disabled=0;
   return zMsg('PIN / Passwort falsch.'+(f.bis>Date.now()?` Nächster Versuch ab ${new Date(f.bis).toLocaleTimeString("de-DE")} Uhr.`:f.n>=3?` (${f.n} Fehlversuche, ab 5 folgt eine Wartezeit)`:''))}
- LS.removeItem(KF);
+ LS.removeItem(KF);const sw=!!pinF(p);
  try{if(x.alt){DK=await dkI(x.alt);const L=NL();L[L.findIndex(y=>y.n==u.n)]=await nNeu(u.n,p);NS(L)}// alter Zugang (nur dieses Gerät): auf Schlüsselpaar umstellen
   else{const W=WL()[u.n];
    if(W&&W.k==u.k)DK=await dkI(await CS.decrypt(RSA,await CS.importKey('pkcs8',x,RSA,false,['decrypt']),ub64(W.w)));
    else if(!LS.getItem(KV))DK=await CS.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);// Gerät noch ohne Daten
    else{$('#zb').disabled=0;return zMsg('PIN richtig, aber dein Zugang ist auf diesem Gerät noch nicht freigeschaltet. Bitte einmal mit einem Zugang anmelden, der hier schon genutzt wurde (mit Netz) – danach geht es auch mit deinem.')}}
   await wrapAll()}catch(e){DK=null;$('#zb').disabled=0;return zMsg('Fehler beim Öffnen: '+e.message)}
- zOffen(n)}
+ zOffen(n,sw)}
 async function zEin(){const n=$('#zn').value.trim(),p=$('#zp').value;
- if(!n)return zMsg('Bitte Namen eingeben.');if(p.length<6)return zMsg('PIN / Passwort: mindestens 6 Zeichen.');if(p!=$('#zp2').value)return zMsg('Die beiden Eingaben stimmen nicht überein.');
+ if(!n)return zMsg('Bitte Namen eingeben.');if(pinF(p))return zMsg(pinF(p));if(p!=$('#zp2').value)return zMsg('Die beiden Eingaben stimmen nicht überein.');
  zMsg('Wird eingerichtet …');DK=await CS.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);NS([await nNeu(n,p)]);await wrapAll();zOffen(n)}
 // Nach erfolgreicher Anmeldung: Daten entschlüsseln (beim ersten Mal alten, unverschlüsselten Stand übernehmen und danach löschen)
-async function zOffen(n){NU=n;LS.setItem(KZ,n);let j=null;const x=LS.getItem(KV);
+async function zOffen(n,sw){NU=n;LS.setItem(KZ,n);let j=null;const x=LS.getItem(KV);
  if(x)try{j=JSON.parse(TDE.decode(await ent(DK,x)))}catch(e){DK=null;return alert('Daten konnten nicht entschlüsselt werden: '+e.message)}
  if(!j){let t={};try{t=JSON.parse(LS.getItem(TK))||{}}catch(e){}j={d:JSON.parse(LS.getItem(K)||'null')||D,t:t.rt?t:TOK}}
  TOK=j.t||{};dIni(j.d);const vb=VB();if(vb.cid&&!D.sp.cid)Object.assign(D.sp,vb);LS.removeItem(KVB);sp();await SQ;if(LS.getItem(KV)){LS.removeItem(K);LS.removeItem(TK)}
- AK=Date.now();V='h';r();spCode().then(x=>{if(!x)sync(1)})}
+ AK=Date.now();V='h';if(sw){V='d';ZF={a:'pin',i:NL().findIndex(u=>u.n==n)}}r();spCode().then(x=>{if(!x)sync(1)});
+ if(sw)setTimeout(()=>alert('Deine PIN ist zu schwach (Regel jetzt: mindestens 8 Zeichen, mit mindestens einem Buchstaben). Bitte jetzt ein neues Passwort festlegen.'),300)}
 // Neues Gerät: SharePoint-Werte merken (nicht geheim), bei Microsoft anmelden; nach der Rückkehr lädt zLaden() die Zugänge
 function zVor(){const o={...SPD(),...VB()};VBF.forEach(([k])=>o[k]=$('#vb_'+k).value.trim());if(!o.tid||!o.cid)return alert('Bitte Tenant-ID und Client-ID eintragen (oder den Einrichtungslink öffnen).');if(!o.zug)return alert('Bitte die Zugangs-Datei angeben.');
  LS.setItem(KVB,JSON.stringify(o));dIni(null);Object.assign(D.sp,o);spLogin()}
@@ -500,24 +507,33 @@ function rZ(){const L=NL(),f=ZF,u=f&&f.a=='pin'?L[f.i]:null,ge=D.sp.zug&&D.sp.ci
  const fo=!f?'':`<div class="k" style="background:#f7f9fc;box-shadow:none;border:1px solid #dfe6f0"><h2 style="font-size:16px">${f.a=='neu'?'Gruppenführer hinzufügen':u.n==NU?'Eigene PIN ändern':'Neue PIN für '+h(u.n)}</h2>
   ${u&&u.n!=NU?`<p class="hin" style="margin-top:0">Die neue PIN bitte von ${h(u.n)} selbst eintippen lassen.</p>`:f.a=='neu'?'<p class="hin" style="margin-top:0">Name eintragen, dann die neue Person ihre PIN selbst eintippen lassen.</p>':''}
   <div class="g">${f.a=='neu'?`<div><label for="zfn">Name</label><input id="zfn" list="zfl" autocomplete="off"><datalist id="zfl">${KR().map(k=>`<option value="${h(k.name)}">`).join('')}</datalist></div>`:''}
-  ${u&&u.n==NU?zIn('zf0','Bisherige PIN','password','current-password'):''}${zIn('zf1','Neue PIN / Passwort (mind. 6 Zeichen)','password','new-password')}${zIn('zf2','Wiederholen','password','new-password')}</div>
+  ${u&&u.n==NU?zIn('zf0','Bisherige PIN','password','current-password'):''}${zIn('zf1','Neues Passwort (mind. 8 Zeichen, mit Buchstaben)','password','new-password')}${zIn('zf2','Wiederholen','password','new-password')}</div>
   <div class="zl" style="margin-top:12px"><button class="b p" onclick="zSp()">Speichern</button><button class="b" onclick="ZF=0;rD()">Abbrechen</button></div></div>`;
  return `<div class="k"><h2>Zugänge <small>angemeldet: ${h(NU)}</small></h2>
  <table>${L.map((x,i)=>x.del?'':`<tr><td><b>${h(x.n)}</b>${x.n==NU?' <span class="hin">(angemeldet)</span>':''}${!x.k?' <span class="hin">(nur dieses Gerät, bis zur nächsten Anmeldung)</span>':''}</td><td style="text-align:right;white-space:nowrap"><button class="b s" onclick="ZF={a:'pin',i:${i}};rD()">${x.n==NU?'PIN ändern':'PIN neu setzen'}</button>${x.n!=NU?` <button class="x" title="Zugang entfernen" onclick="zDel(${i})">🗑</button>`:''}</td></tr>`).join('')}</table>
  ${fo}<div class="zl" style="margin-top:12px">${f?'':`<button class="b" onclick="ZF={a:'neu'};rD()">Gruppenführer hinzufügen</button>`}<button class="b" onclick="sperr()">Jetzt sperren</button></div>
  <p class="hin">${ge?'Zugänge gelten auf allen Geräten (Abgleich über SharePoint).':'Zugänge gelten nur für dieses Gerät, bis SharePoint verbunden ist.'} Die App sperrt sich nach ${ZL/6e4} Minuten ohne Bedienung und beim Tippen auf das Schloss. Nach 5 falschen Eingaben folgt eine wachsende Wartezeit.</p></div>`}
 async function zSp(){let L=NL();const v=id=>($('#'+id)||{}).value||'',p=v('zf1');
- if(p.length<6)return alert('PIN / Passwort: mindestens 6 Zeichen.');if(p!=v('zf2'))return alert('Die beiden Eingaben stimmen nicht überein.');
+ if(pinF(p))return alert(pinF(p));if(p!=v('zf2'))return alert('Die beiden Eingaben stimmen nicht überein.');
  if(ZF.a=='neu'){const n=v('zfn').trim();if(!n)return alert('Name fehlt.');if(NA().some(u=>u.n.toLowerCase()==n.toLowerCase()))return alert(`„${n}“ hat schon einen Zugang.`);L=L.filter(u=>u.n.toLowerCase()!=n.toLowerCase());L.push(await nNeu(n,p))}
  else{const u=L[ZF.i];if(u.n==NU){let x;try{x=await nOpen(u,v('zf0'))}catch(e){return alert('Bisherige PIN falsch.')}L[ZF.i]=await nNeu(u.n,p,x.alt?null:{k:u.k,pk:x})}else L[ZF.i]=await nNeu(u.n,p)}
  NS(L);await wrapAll();stG();ZF=0;toast('Zugang gespeichert');rD()}
 function zDel(i){const L=NL();if(!confirm(`Zugang von „${L[i].n}“ entfernen?`+(D.sp.zug&&D.sp.cid?'\nEr wird auf allen Geräten entfernt.':'')))return;L[i]={n:L[i].n,del:1,t:ZT()};NS(L);wrapAll();stG();rD()}
 ['pointerdown','keydown','input'].forEach(t=>addEventListener(t,()=>{AK=Date.now()},true));
 setInterval(()=>{if(DK&&Date.now()-AK>ZL)sperr()},2e4);
+// Passwort-Regel: mind. 8 Zeichen, mind. ein Buchstabe, nicht nur ein Zeichen wiederholt; liefert Fehlertext oder ''
+const pinF=p=>p.length<8?'Passwort: mindestens 8 Zeichen.':!/[a-zäöüß]/i.test(p)?'Passwort: mindestens einen Buchstaben verwenden (reine Ziffern sind zu leicht zu erraten).':/^(.)\1+$/.test(p)?'Passwort zu einfach.':'';
+// Einrichtungslink: nur bekannte Felder, nur plausible Werte (Schutz gegen untergeschobene Links)
+function lnkP(x){const o=JSON.parse(TDE.decode(ub64(x.replace(/-/g,'+').replace(/_/g,'/')))),r={},pf=/^[\p{L}\p{N}_ .\/-]{0,200}$/u;
+ if(!/^[\w.-]{3,80}$/.test(o.tid||'')||!/^[\w-]{8,80}$/.test(o.cid||''))throw new Error('Tenant-ID oder Client-ID fehlt/ungültig');
+ if(o.site&&!/^https:\/\/[\w-]+\.sharepoint\.com(\/[\p{L}\p{N}_%. \/-]*)?$/iu.test(o.site))throw new Error('Website muss eine …sharepoint.com-Adresse sein');
+ ['stamm','ziel','zug'].forEach(k=>{if(o[k]&&!pf.test(o[k]))throw new Error('Pfad ungültig: '+k)});
+ ['tid','cid','site','stamm','ziel','zug'].forEach(k=>{if(typeof o[k]=='string')r[k]=o[k]});return r}
 // Start: Einrichtungslink übernehmen; nach Rückkehr von der Microsoft-Anmeldung ggf. ohne PIN weiter bzw. Zugänge laden; sonst Anmeldebildschirm
 async function boot(){if(!LS)return $('#m').innerHTML='<div class="k">Dieser Browser erlaubt hier keine lokale Speicherung. Die App bitte über das Symbol auf dem Startbildschirm öffnen.</div>';
  if(!CS)return $('#m').innerHTML='<div class="k">Die App läuft nur über eine sichere Verbindung (HTTPS).</div>';
- const m=location.hash.match(/^#sp=([\w-]+)/);if(m){try{const o=JSON.parse(TDE.decode(ub64(m[1].replace(/-/g,'+').replace(/_/g,'/'))));LS.setItem(KVB,JSON.stringify(o));setTimeout(()=>toast('SharePoint-Einstellungen übernommen'),300)}catch(e){alert('Einrichtungslink ungültig.')}history.replaceState(null,'',RU)}
+ const m=location.hash.match(/^#sp=([\w-]+)/);if(m){history.replaceState(null,'',RU);try{const o=lnkP(m[1]);
+  if(confirm(`Einrichtungslink übernehmen?\n\nVerzeichnis-ID: ${o.tid}\nAnwendungs-ID: ${o.cid}\nWebsite: ${o.site||'(eigenes OneDrive)'}\n\nNur übernehmen, wenn der Link von einem Gerät des Vereins stammt.`)){LS.setItem(KVB,JSON.stringify(o));setTimeout(()=>toast('SharePoint-Einstellungen übernommen'),300)}}catch(e){alert('Einrichtungslink ungültig: '+e.message)}}
  let rs=null;try{rs=JSON.parse(sessionStorage.getItem(KRS))}catch(e){}sessionStorage.removeItem(KRS);const cb=/[?&](code|error)=/.test(location.search);
  if(rs&&rs.bis>Date.now()&&cb&&NA().some(u=>u.n==rs.n))try{DK=await dkI(ub64(rs.k));return zOffen(rs.n)}catch(e){DK=null}
  if(cb&&LS.getItem(KVB)){dIni(null);Object.assign(D.sp,VB());rL();zMsg('Anmeldung wird abgeschlossen …');return spCode()}
