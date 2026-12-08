@@ -36,6 +36,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .b.w{width:100%;font-size:17px;min-height:50px}.b:active{filter:brightness(.92)}
 .b:disabled{opacity:.45}.zl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid #c8c8c8;background:#fff;border-radius:99px;padding:7px 14px;font-size:15px;min-height:38px;color:var(--t)}.chip:active{background:#eee}
+.chip.q{padding:5px 11px;min-height:36px;font-size:14px}.qso{width:150px;padding:7px 10px;font-size:15px}
 .chip.an{background:var(--ok);border-color:var(--ok);color:#fff}.chip.an::before{content:"✓ "}
 .bes{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.bes>span{flex:0 0 190px;font-size:16px}
 .kac{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
@@ -70,7 +71,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='22 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='23 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -110,6 +111,12 @@ const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 // Einsatzort: Straße, Ort, Zusatz → ort (Anzeige, Bericht, Archiv); geo = Koordinaten (WGS84) der Stecknadel, geoA = Adresse beim Setzen
 const OF=['str','stadt','zus'],adr=E=>[E.str,E.stadt].map(x=>(x||'').trim()).filter(Boolean).join(', '),oZ=E=>[adr(E),(E.zus||'').trim()].filter(Boolean).join(' – '),
  gOk=g=>!!g&&[g.la,g.lo].every(v=>typeof v=='number'&&isFinite(v))&&Math.abs(g.la)<=85&&Math.abs(g.lo)<=180,gT=g=>gOk(g)?g.la.toFixed(5)+', '+g.lo.toFixed(5):'';
+// Qualifikationen: feste Kürzel als Kästchen. Gespeichert bleibt der Text „GF, BF, …“ (verträglich mit älteren Geräten und der Stammdaten-Datei);
+// Kürzel oder ausgeschriebene Namen im Text werden erkannt, alles andere ist „Sonstiges“. GF-Berechtigung = Kürzel GF.
+const QL=[['GF','Gruppenführer'],['SF','Staffelführer'],['SRT','Strömungsretter Techniker'],['SR2','Strömungsretter 2'],['SR1','Strömungsretter 1'],['BF','Bootsführer'],['WR','Wasserretter']];
+function qP(s){const c=new Set,r=[],f=t=>{t=t.trim().toLowerCase();const q=QL.find(([k,n])=>k.toLowerCase()==t.replace(/\s+/g,'')||n.toLowerCase()==t);return q&&q[0]};
+ String(s||'').split(/[,;\/+]/).map(t=>t.trim()).filter(Boolean).forEach(t=>{const a=f(t);if(a)return c.add(a);const w=t.split(/\s+/).map(f);if(w.every(Boolean))w.forEach(x=>c.add(x));else r.push(t)});return{c,r:r.join(', ')}}
+const qS=(c,r)=>[...QL.map(q=>q[0]).filter(k=>c.has(k)),(r||'').trim()].filter(Boolean).join(', '),isGF=k=>!!k&&qP(k.quali).c.has('GF');
 const IDR=/^[\w-]{1,40}$/,arOk=e=>e&&IDR.test(e.id)&&Array.isArray(e.kr)&&Array.isArray(e.fz)&&Array.isArray(e.log);
 function saub(){const fx=L=>(L||[]).forEach(x=>{if(!IDR.test(x.id))x.id=uid()});fx(D.st.kr);fx(D.st.fz);D.ar=(D.ar||[]).filter(arOk);D.ar.forEach(a=>{if('geo'in a&&!gOk(a.geo))delete a.geo});if(D.e&&!gOk(D.e.geo))D.e.geo=null;
  if(D.e&&(!IDR.test(D.e.id)||Object.keys(D.e.kr||{}).some(k=>!IDR.test(k))||(D.e.fz||[]).some(k=>!IDR.test(k))))D.e=null}
@@ -161,7 +168,7 @@ function rE(){
    <input data-f="zus" value="${h(E.zus)}" placeholder="Zusatz: Gewässer, Abschnitt, Zufahrt …" style="margin-top:8px">
    <div class="zl" style="margin-top:8px"><button class="b s" onclick="kAuf()">Karte / Stecknadel</button><button class="b s" onclick="gps()" title="eigenen Standort übernehmen">GPS-Standort</button><span id="ogeo" class="hin" style="flex:1"></span></div></div>
   <div><label>Einsatzstichwort</label><input data-f="stw" value="${h(E.stw)}" placeholder="z. B. Person im Wasser"></div>
-  <div class="req"><label>Gruppenführer</label><select data-f="gf" onchange="gfW(this.value)"><option value="">– wählen –</option>${KR().map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</select></div>
+  <div class="req"><label>Gruppenführer</label><select onchange="gfW(this)"><option value="">– wählen –</option>${[[1,'Gruppenführer (GF)'],[0,'Andere (ohne GF-Qualifikation)']].map(([j,t])=>{const a=KR().filter(k=>isGF(k)==!!j);return a.length?`<optgroup label="${t}">${a.map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>${E.gf&&!isGF(krN(E.gf))?'<div class="hin" style="color:var(--rot);margin-top:4px">ohne GF-Qualifikation</div>':''}</div>
   <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
  </div></div>
 
@@ -190,7 +197,8 @@ function rE(){
  <div class="ab"><button class="b" onclick="if(confirm('Laufenden Einsatz verwerfen? Alle Eingaben gehen verloren.')){D.e=null;sp();V='h';r()}">Verwerfen</button><button class="b" onclick="vorschau()">Vorschau</button><button class="b p" onclick="abschl()">Einsatz abschließen</button></div>`;
  document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;if(OF.includes(el.dataset.f)){D.e.ort=oZ(D.e);oSt()}sp()}));oSt();
 }
-function gfW(v){D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
+function gfW(el){const v=typeof el=='string'?el:el.value,k=v&&KR().find(x=>x.id==v);
+ if(k&&!isGF(k)&&!confirm(`${k.name} hat keine GF-Qualifikation.\n\nTrotzdem als Gruppenführer eintragen?`)){if(el.value!=null)el.value=D.e.gf||'';return}D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
 function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
 function bFz(k,f){const e=D.e.kr[k];if(!e)return;e.fz=e.fz==f?'':f;sp();const y=scrollY,q=$('#ks').value;rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Gruppenführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
@@ -393,9 +401,9 @@ function rS(){const S=D.st;
  $('#m').innerHTML=`<div class="k"><h2>Allgemein</h2><div class="g">
   <div><label>Organisation (Kopf des Berichts)</label><input value="${h(S.org)}" oninput="D.st.org=this.value;D.st.ta=ZT();sp();stG()"></div>
   <div><label>E-Mail-Adresse für Einsatzberichte</label><input type="email" value="${h(S.mail)}" oninput="D.st.mail=this.value;D.st.ta=ZT();sp();stG()" placeholder="einsatz@…"></div></div></div>
- <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2>
-  <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div><label>Qualifikation (optional)</label><input id="kq" placeholder="z. B. GF, BF, RS"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
-  <table>${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td><input value="${h(k.quali||'')}" placeholder="Qualifikation" onchange="krSet('${k.id}','quali',this.value)"></td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2><p class="hin" style="margin-top:0">Qualifikationen antippen: ${QL.map(([c,n])=>`<b>${c}</b> ${n}`).join(' · ')}. Als Gruppenführer wählbar ist, wer <b>GF</b> hat.</p>
+  <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
+  <table>${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td>${qH(k)}</td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
  <div class="k"><h2>Fahrzeuge <small>${FZ().length}</small></h2>
   <div class="g" style="margin-bottom:10px"><div><label>Bezeichnung</label><input id="fn" placeholder="z. B. GW WR Braunschweig"></div><div><label>Funkrufname</label><input id="ff"></div><div><label>Kennzeichen</label><input id="fk"></div><div style="align-self:end"><button class="b p" onclick="fzAdd()">Hinzufügen</button></div></div>
   <table>${FZ().map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
@@ -404,7 +412,7 @@ function rS(){const S=D.st;
 // Stammdaten ändern: Zeitstempel t je Eintrag; Löschen/Umbenennen hinterlässt Löschvermerk (del), damit es andere Geräte übernehmen
 function stNeu(L,o){const v=L.find(x=>x.name.toLowerCase()==o.name.toLowerCase());if(v&&!v.del)return alert(`„${o.name}“ gibt es schon.`),0;
  if(v)Object.assign(v,o,{del:0,t:ZT()});else L.push({id:uid(),...o,t:ZT()});sp();stG();return 1}
-function krAdd(){const n=$('#kn').value.trim();if(!n)return;if(stNeu(D.st.kr,{name:n,quali:$('#kq').value.trim()})){rS();$('#kn').focus()}}
+function krAdd(){const n=$('#kn').value.trim();if(!n)return;if(stNeu(D.st.kr,{name:n,quali:''})){rS();$('#kn').focus()}}
 function fzAdd(){const n=$('#fn').value.trim();if(!n)return;if(stNeu(D.st.fz,{name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim()}))rS()}
 function stSet(t,id,k,v){const L=D.st[t],o=L.find(x=>x.id==id);v=v.trim();if(o[k]==v)return;
  if(k=='name'){if(!v||L.some(x=>x!=o&&!x.del&&x.name.toLowerCase()==v.toLowerCase())){alert(v?`„${v}“ gibt es schon.`:'Name darf nicht leer sein.');return rS()}
@@ -412,6 +420,8 @@ function stSet(t,id,k,v){const L=D.st[t],o=L.find(x=>x.id==id);v=v.trim();if(o[k
   const b=L.findIndex(x=>x!=o&&x.del&&x.name.toLowerCase()==v.toLowerCase());if(b>=0)L.splice(b,1)}
  o[k]=v;o.t=ZT();sp();stG()}
 function krSet(id,k,v){stSet('kr',id,k,v)}
+const qH=k=>{const q=qP(k.quali);return`<div class="zl">${QL.map(([c,n])=>`<button class="chip q ${q.c.has(c)?'an':''}" title="${n}" onclick="qT('${k.id}','${c}',this)">${c}</button>`).join('')}<input class="qso" value="${h(q.r)}" placeholder="Sonstiges" onchange="qT('${k.id}','',this)"></div>`};
+function qT(id,c,el){const k=D.st.kr.find(x=>x.id==id);if(!k)return;const q=qP(k.quali);if(c){q.c.has(c)?q.c.delete(c):q.c.add(c);el.classList.toggle('an',q.c.has(c))}else q.r=el.value;krSet(id,'quali',qS(q.c,q.r))}
 function fzSet(id,k,v){stSet('fz',id,k,v)}
 function del(t,id){const o=D.st[t].find(x=>x.id==id);if(D.e&&(t=='kr'?D.e.kr[id]:D.e.fz.includes(id)))return alert('Wird im laufenden Einsatz verwendet – dort zuerst abwählen.');
  if(confirm(`„${o.name}“ löschen?`+(D.sp.cid?'\nDas Löschen wird auch auf die anderen Geräte übertragen.':''))){o.del=1;o.t=ZT();sp();stG();rS()}}
