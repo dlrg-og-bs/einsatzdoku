@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- Sicherheitsrichtlinie: Datenverbindungen nur zur App selbst und zu Microsoft (Graph, Anmeldung, SharePoint-Downloads) – eingeschleuster Code kann keine Daten an fremde Server schicken -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://nominatim.openstreetmap.org; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Einsatzdoku"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#e30613">
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="icon-180.png">
@@ -52,6 +52,14 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 #ov.on{display:flex}#ovk{background:#fff;border-radius:14px;width:100%;max-width:900px;display:flex;flex-direction:column;overflow:hidden}
 #ovk>.zl{padding:10px 12px;background:var(--rot);color:#fff}#ovk>.zl b{font-weight:400;font-size:19px}#ovf{flex:1;border:0;width:100%}
 #ovk>.zl .b{border-color:#fff;background:#fff0;color:#fff}#ovk>.zl .b.p{background:#fff;color:var(--rot)}
+#kd{position:fixed;inset:0;background:#0008;z-index:11;display:flex;align-items:stretch;justify-content:center;padding:16px;padding-top:max(16px,env(safe-area-inset-top))}
+#kdk{background:#fff;border-radius:14px;width:100%;max-width:900px;display:flex;flex-direction:column;overflow:hidden}#kdk>.zl,#kdk>.hin{padding:8px 12px}
+#kdk>.zl:first-child{background:var(--rot);color:#fff}#kdk>.zl:first-child b{font-weight:400;font-size:19px}#kdk>.zl:first-child .b{border-color:#fff;background:#fff0;color:#fff}#kdk>.zl:first-child .b.p{background:#fff;color:var(--rot)}
+#kka{position:relative;flex:1;min-height:260px;overflow:hidden;background:#e8e6e1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#kka img{position:absolute;left:0;top:0;width:256px;height:256px;max-width:none;pointer-events:none}
+#knad{position:absolute;left:0;top:0;width:34px;height:46px;margin:-46px 0 0 -17px;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 2px #0006)}
+#kzm{position:absolute;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;gap:6px}#kzm button{width:48px;height:48px;font-size:24px;border:1px solid #bbb;border-radius:8px;background:#fff;color:var(--t)}
+#katt{position:absolute;right:0;bottom:0;z-index:3;background:#fffc;font-size:12px;padding:2px 6px}#katt a{color:#333}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#323232;color:#fff;padding:12px 20px;border-radius:6px;opacity:0;transition:.3s;z-index:20;pointer-events:none;box-shadow:var(--sch)}#toast.on{opacity:1}
 .x{background:none;border:0;color:var(--m);font-size:20px;padding:4px 8px}
 #druck{display:none}@media print{body>*{display:none!important}#druck{display:block!important}@page{margin:15mm}}
@@ -62,7 +70,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='21 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='22 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -73,6 +81,7 @@ function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},
  // einmalig: bisherige Ablagepfade auf die Vorgabe umstellen (Einsatzdokumentation bzw. …/Berichte; alte Standardpfade nur bei noch nicht verbundenen Geräten)
  if(!D.sp.abl20){const z=(D.sp.ziel||'').replace(/\/+$/,''),al=[A15,AO,AB,'Einsatzdoku/Berichte'];if(z==AO||z==A15||z==AB||z=='Einsatzdoku/Berichte'&&!D.sp.cid&&!D.sp.abl15){if(z!=AO){D.sp.ziel=AO;D.sp.neuOrt=1}
   ['stammdaten.json','zugaenge.json'].forEach((n,i)=>{const k=i?'zug':'stamm';if(['Einsatzdoku/'+n,AT+'/'+n,...al.map(x=>x+'/App-Daten/'+n)].includes(D.sp[k]))D.sp[k]=AD+'/'+n})}D.sp.abl20=1}
+ if(D.e&&D.e.str==null)Object.assign(D.e,{str:'',stadt:'',zus:D.e.ort||'',geo:null});// bisheriger Freitext-Einsatzort wird Zusatz
  saub()}
 
 // ---- Zugang: persönliche PIN je Gruppenführer, Daten auf dem Gerät verschlüsselt ----
@@ -98,15 +107,18 @@ const sp=()=>{if(!DK||!LS)return;const k=DK,s=JSON.stringify({d:D,t:TOK});SQ=SQ.
 const uid=()=>Math.random().toString(36).slice(2,10);
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Kennungen landen in onclick-Attributen: nur Buchstaben, Ziffern, _ und - zulassen (Schutz gegen eingeschleusten Code aus geteilten Dateien/Sicherungen)
+// Einsatzort: Straße, Ort, Zusatz → ort (Anzeige, Bericht, Archiv); geo = Koordinaten (WGS84) der Stecknadel, geoA = Adresse beim Setzen
+const OF=['str','stadt','zus'],adr=E=>[E.str,E.stadt].map(x=>(x||'').trim()).filter(Boolean).join(', '),oZ=E=>[adr(E),(E.zus||'').trim()].filter(Boolean).join(' – '),
+ gOk=g=>!!g&&[g.la,g.lo].every(v=>typeof v=='number'&&isFinite(v))&&Math.abs(g.la)<=85&&Math.abs(g.lo)<=180,gT=g=>gOk(g)?g.la.toFixed(5)+', '+g.lo.toFixed(5):'';
 const IDR=/^[\w-]{1,40}$/,arOk=e=>e&&IDR.test(e.id)&&Array.isArray(e.kr)&&Array.isArray(e.fz)&&Array.isArray(e.log);
-function saub(){const fx=L=>(L||[]).forEach(x=>{if(!IDR.test(x.id))x.id=uid()});fx(D.st.kr);fx(D.st.fz);D.ar=(D.ar||[]).filter(arOk);
+function saub(){const fx=L=>(L||[]).forEach(x=>{if(!IDR.test(x.id))x.id=uid()});fx(D.st.kr);fx(D.st.fz);D.ar=(D.ar||[]).filter(arOk);D.ar.forEach(a=>{if('geo'in a&&!gOk(a.geo))delete a.geo});if(D.e&&!gOk(D.e.geo))D.e.geo=null;
  if(D.e&&(!IDR.test(D.e.id)||Object.keys(D.e.kr||{}).some(k=>!IDR.test(k))||(D.e.fz||[]).some(k=>!IDR.test(k))))D.e=null}
 const jetzt=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
 const fd=v=>v?new Date(v).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'–';
 const fz=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
 let V='h';
-const neu=()=>({id:uid(),nr:'',alarm:jetzt(),ort:'',stw:'',meldung:'',gf:'',kr:{},fz:[],log:[],abschluss:'',ende:''});
+const neu=()=>({id:uid(),nr:'',alarm:jetzt(),ort:'',str:'',stadt:'',zus:'',geo:null,stw:'',meldung:'',gf:'',kr:{},fz:[],log:[],abschluss:'',ende:''});
 // Neuer Einsatz: angemeldete Person als Gruppenführer vorbelegen, wenn sie in den Stammdaten steht
 const neuE=()=>{const e=neu(),k=KR().find(k=>k.name.toLowerCase()==NU.toLowerCase());if(k){e.gf=k.id;e.kr[k.id]={fz:''}}return e};
 
@@ -145,7 +157,9 @@ function rE(){
  <div class="k"><h2>Einsatzdaten <span class="st">läuft</span></h2><div class="g">
   <div class="req"><label>Einsatznummer</label><input data-f="nr" value="${h(E.nr)}" placeholder="z. B. 2026-0815"></div>
   <div class="req"><label>Alarmierung (Datum/Uhrzeit)</label><input type="datetime-local" data-f="alarm" value="${h(E.alarm)}"></div>
-  <div class="req" style="grid-column:1/-1"><label>Einsatzort</label><div class="zl" style="flex-wrap:nowrap"><input data-f="ort" value="${h(E.ort)}" placeholder="Adresse / Gewässer / Abschnitt"><button class="b" onclick="gps()" title="Standort übernehmen">GPS</button></div></div>
+  <div class="req" style="grid-column:1/-1"><label>Einsatzort</label><div class="g" style="grid-template-columns:3fr 2fr;gap:8px"><input data-f="str" value="${h(E.str)}" placeholder="Straße und Hausnummer" autocomplete="off"><input data-f="stadt" value="${h(E.stadt)}" placeholder="Ort" autocomplete="off"></div>
+   <input data-f="zus" value="${h(E.zus)}" placeholder="Zusatz: Gewässer, Abschnitt, Zufahrt …" style="margin-top:8px">
+   <div class="zl" style="margin-top:8px"><button class="b s" onclick="kAuf()">Karte / Stecknadel</button><button class="b s" onclick="gps()" title="eigenen Standort übernehmen">GPS-Standort</button><span id="ogeo" class="hin" style="flex:1"></span></div></div>
   <div><label>Einsatzstichwort</label><input data-f="stw" value="${h(E.stw)}" placeholder="z. B. Person im Wasser"></div>
   <div class="req"><label>Gruppenführer</label><select data-f="gf" onchange="gfW(this.value)"><option value="">– wählen –</option>${KR().map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</select></div>
   <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
@@ -174,7 +188,7 @@ function rE(){
  </div></div>
 
  <div class="ab"><button class="b" onclick="if(confirm('Laufenden Einsatz verwerfen? Alle Eingaben gehen verloren.')){D.e=null;sp();V='h';r()}">Verwerfen</button><button class="b" onclick="vorschau()">Vorschau</button><button class="b p" onclick="abschl()">Einsatz abschließen</button></div>`;
- document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;sp()}));
+ document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;if(OF.includes(el.dataset.f)){D.e.ort=oZ(D.e);oSt()}sp()}));oSt();
 }
 function gfW(v){D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
 function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
@@ -189,10 +203,63 @@ function lgR(){const y=scrollY;rE();scrollTo(0,y);if(LE>=0)$('#le_x').focus()}
 function lgS(i){const t=$('#le_t').value,x=$('#le_x').value.trim(),l=D.e.log[i];if(!t||!x)return toast('Uhrzeit und Text dürfen nicht leer sein');
  const n=new Date(t).toISOString();if(n!=new Date(lok(l.t)).toISOString()||x!=l.txt){l.t=n;l.txt=x;l.k=1}
  D.e.log.sort((a,b)=>a.t<b.t?-1:1);LE=-1;sp();lgR()}
-function gps(){if(!navigator.geolocation)return toast('GPS nicht verfügbar');toast('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{const s=`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;D.e.ort=(D.e.ort?D.e.ort+' – ':'')+'GPS '+s;sp();rE()},e=>toast('Standort nicht verfügbar: '+e.message),{enableHighAccuracy:true,timeout:15000})}
+function gps(){if(!navigator.geolocation)return toast('GPS nicht verfügbar');toast('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(async p=>{const E=D.e;if(!E)return;
+ E.geo={la:+p.coords.latitude.toFixed(6),lo:+p.coords.longitude.toFixed(6)};await adrF(E);E.geoA=adr(E);sp();rEy();toast('Standort übernommen (± '+Math.round(p.coords.accuracy||0)+' m)')},e=>toast('Standort nicht verfügbar: '+e.message),{enableHighAccuracy:true,timeout:15000})}
+const rEy=()=>{const y=scrollY,q=$('#ks')?$('#ks').value:'';rE();if(q){$('#ks').value=q;kf(q)}scrollTo(0,y)};
+function oSt(){const E=D.e,el=$('#ogeo');if(!el||!E)return;el.innerHTML=gOk(E.geo)?`GPS ${gT(E.geo)}${E.geoA!=adr(E)?' · <b style="color:var(--rot)">Adresse geändert – Stecknadel prüfen</b>':''} <button class="b s" onclick="gpx()">GPX-Datei</button><button class="x" onclick="geoX()" title="Koordinaten entfernen">✕</button>`:'noch keine Koordinaten'}
+function geoX(){D.e.geo=null;sp();oSt()}
+// Einsatzstelle als GPX-Wegpunkt (für Navi/Karten-Apps)
+function gpx(){const E=D.e,g=E&&E.geo;if(!gOk(g))return;datei('Einsatzort_'+((E.nr||'').replace(/[^\w-]+/g,'_')||'ohne_Nummer')+'.gpx',
+ `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Einsatzdoku" xmlns="http://www.topografix.com/GPX/1/1">\n<wpt lat="${g.la.toFixed(6)}" lon="${g.lo.toFixed(6)}"><name>${h('Einsatzstelle'+(E.nr?' '+E.nr:''))}</name>${E.ort?`<desc>${h(E.ort)}</desc>`:''}</wpt>\n</gpx>\n`,'application/gpx+xml','Einsatzort')}
+// Karte: kleine Kachelkarte ohne Bibliothek (OpenStreetMap). Adresse → Koordinaten über Nominatim, Stecknadel per Antippen.
+// Nur auf Knopfdruck mit Netz; dabei gehen die Adresse bzw. der Kartenausschnitt an OpenStreetMap (als Referer nur die Herkunft).
+const OSM='https://tile.openstreetmap.org/',NOM='https://nominatim.openstreetmap.org/',GBS={la:52.2689,lo:10.5268},TW=256;
+async function nom(p){const r=await fetch(NOM+p+'&format=jsonv2&accept-language=de',{referrerPolicy:'strict-origin'});if(!r.ok)throw new Error('Kartendienst '+r.status);return r.json()}
+async function geoS(a){const j=await nom('search?limit=1&countrycodes=de&q='+encodeURIComponent(a)),g=j&&j[0]&&{la:+j[0].lat,lo:+j[0].lon};return gOk(g)?g:null}
+async function geoR(g){const a=(await nom(`reverse?zoom=18&addressdetails=1&lat=${g.la}&lon=${g.lo}`)).address||{};
+ return{str:[a.road||a.pedestrian||a.footway||a.path||a.cycleway||'',a.house_number||''].filter(Boolean).join(' '),stadt:a.city||a.town||a.village||a.municipality||''}}
+// leere Adressfelder aus den Koordinaten füllen (nur mit Netz, Fehler still)
+async function adrF(E){if(E.str&&E.stadt||!navigator.onLine||!gOk(E.geo))return;try{const a=await geoR(E.geo);if(!E.str&&a.str)E.str=a.str;if(!E.stadt&&a.stadt)E.stadt=a.stadt;E.ort=oZ(E)}catch(e){}}
+const mX=(lo,z)=>(lo+180)/360*TW*2**z,mY=(la,z)=>{const s=Math.sin(la*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*TW*2**z},
+ mLo=(x,z)=>x/(TW*2**z)*360-180,mLa=(y,z)=>180/Math.PI*Math.atan(Math.sinh(Math.PI*(1-2*y/(TW*2**z))));
+let KA=null;
+function kInf(t){const e=$('#kinf');if(e)e.textContent=t}
+function kZen(g,z){KA.z=z;KA.x=mX(g.lo,z);KA.y=mY(g.la,z);kR()}
+function kR(){const k=KA,b=k&&k.b;if(!b)return;const W=b.clientWidth,H=b.clientHeight,n=2**k.z,x0=k.x-W/2,y0=k.y-H/2,nt=new Map();
+ for(let ty=Math.floor(y0/TW);ty<=Math.floor((y0+H)/TW);ty++)if(ty>=0&&ty<n)for(let tx=Math.floor(x0/TW);tx<=Math.floor((x0+W)/TW);tx++){const key=k.z+'/'+tx+'/'+ty;let im=k.t.get(key);
+  if(im)k.t.delete(key);else{im=new Image();im.referrerPolicy='strict-origin';im.alt='';im.draggable=false;im.onerror=()=>kInf('Kartenausschnitt nicht geladen – Netz prüfen');im.src=OSM+k.z+'/'+((tx%n)+n)%n+'/'+ty+'.png';b.prepend(im)}
+  im.style.transform=`translate(${tx*TW-x0}px,${ty*TW-y0}px)`;nt.set(key,im)}
+ k.t.forEach(im=>im.remove());k.t=nt;const p=$('#knad');p.style.display=k.p?'':'none';if(k.p)p.style.transform=`translate(${mX(k.p.lo,k.z)-x0}px,${mY(k.p.la,k.z)-y0}px)`}
+function kZ(d,px,py){const k=KA,b=k.b,z=Math.max(3,Math.min(19,k.z+d));if(z==k.z)return;const f=2**(z-k.z),ox=(px??b.clientWidth/2)-b.clientWidth/2,oy=(py??b.clientHeight/2)-b.clientHeight/2;
+ k.x=(k.x+ox)*f-ox;k.y=(k.y+oy)*f-oy;k.z=z;kR()}
+function kAuf(){const E=D.e;if(!E)return;kZu();const d=document.createElement('div');d.id='kd';
+ d.innerHTML=`<div id="kdk"><div class="zl"><b style="flex:1">Einsatzstelle markieren</b><button class="b s" onclick="kZu()">Abbrechen</button><button class="b s p" onclick="kOk()">Übernehmen</button></div>
+ <div class="zl"><button class="b s" onclick="kSu()">Adresse suchen</button><button class="b s" onclick="kGps()">Mein Standort</button><span id="kinf" class="hin" style="flex:1"></span></div>
+ <div id="kka"><svg id="knad" viewBox="0 0 34 46"><path d="M17 44C17 44 2 27 2 17a15 15 0 0 1 30 0c0 10-15 27-15 27z" fill="#e30613" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17" r="5.5" fill="#fff"/></svg>
+  <div id="kzm" onpointerdown="event.stopPropagation()"><button onclick="kZ(1)" aria-label="Vergrößern">+</button><button onclick="kZ(-1)" aria-label="Verkleinern">−</button></div>
+  <div id="katt" onpointerdown="event.stopPropagation()">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div></div>
+ <div class="hin">Auf die Karte tippen setzt die Stecknadel. Verschieben mit einem Finger, Zoomen mit zwei Fingern oder + / −.</div></div>`;
+ document.body.append(d);const b=$('#kka'),P=new Map(),di=()=>{const[a,c]=[...P.values()];return Math.hypot(a[0]-c[0],a[1]-c[1])||1};let mv=0,pz=0,d0=1,wa=0;
+ KA={b,t:new Map(),z:12,x:0,y:0,p:gOk(E.geo)?{la:E.geo.la,lo:E.geo.lo}:null};
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size==1){mv=0;pz=0}else{pz=1;d0=di()}};
+ b.onpointermove=e=>{const q=P.get(e.pointerId);if(!q||!KA)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(P.size==1){KA.x-=dx;KA.y-=dy;mv+=Math.abs(dx)+Math.abs(dy);kR()}
+  else{const r=di()/d0;if(r>1.5||r<.67){const[a,c]=[...P.values()],rc=b.getBoundingClientRect();kZ(r>1?1:-1,(a[0]+c[0])/2-rc.left,(a[1]+c[1])/2-rc.top);d0=di()}}};
+ b.onpointerup=b.onpointercancel=e=>{if(!P.delete(e.pointerId)||!KA)return;if(e.type=='pointerup'&&!P.size&&!pz&&mv<10){const rc=b.getBoundingClientRect(),k=KA,x=k.x-b.clientWidth/2+e.clientX-rc.left,y=k.y-b.clientHeight/2+e.clientY-rc.top;
+  k.p={la:+mLa(y,k.z).toFixed(6),lo:+((mLo(x,k.z)+540)%360-180).toFixed(6)};kR();kInf('Stecknadel gesetzt: '+gT(k.p))}};
+ b.onwheel=e=>{e.preventDefault();wa+=e.deltaY;if(Math.abs(wa)>=60){const rc=b.getBoundingClientRect();kZ(wa<0?1:-1,e.clientX-rc.left,e.clientY-rc.top);wa=0}};
+ if(KA.p){kZen(KA.p,17);kInf('Gespeicherte Einsatzstelle – zum Versetzen auf die Karte tippen')}else{kZen(GBS,12);adr(E)?kSu():kInf('Adresse eintragen oder Stecknadel auf der Karte setzen')}}
+async function kSu(){const a=adr(D.e);if(!a)return kInf('Erst Straße und/oder Ort eintragen');kInf('Adresse wird gesucht …');
+ try{const g=await geoS(a);if(!KA)return;if(!g)return kInf('Adresse nicht gefunden – Stecknadel auf der Karte setzen');KA.p=g;kZen(g,D.e.str.trim()?17:14);kInf('Gefunden – Stecknadel prüfen, bei Bedarf auf die genaue Stelle tippen')}
+ catch(e){kInf('Kartendienst nicht erreichbar – Netz prüfen')}}
+function kGps(){if(!navigator.geolocation)return kInf('GPS nicht verfügbar');kInf('Standort wird ermittelt …');
+ navigator.geolocation.getCurrentPosition(p=>{if(!KA)return;KA.p={la:+p.coords.latitude.toFixed(6),lo:+p.coords.longitude.toFixed(6)};kZen(KA.p,17);kInf('Eigener Standort (± '+Math.round(p.coords.accuracy||0)+' m)')},e=>kInf('Standort nicht verfügbar: '+e.message),{enableHighAccuracy:true,timeout:15000})}
+async function kOk(){const E=D.e,p=KA&&KA.p;kZu();if(!E||!gOk(p))return;E.geo={la:+p.la.toFixed(6),lo:+p.lo.toFixed(6)};await adrF(E);E.geoA=adr(E);sp();rEy();toast('Einsatzstelle übernommen')}
+function kZu(){const d=$('#kd');if(d)d.remove();KA=null}
+addEventListener('resize',()=>KA&&kR());
 
 // Einsatz einfrieren: Namen übernehmen, damit das Archiv von späteren Stammdaten-Änderungen unabhängig bleibt
-function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,stw:E.stw,meldung:E.meldung,abschluss:E.abschluss,ende:E.ende,log:E.log.slice(),
+function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,...(gOk(E.geo)?{geo:{la:E.geo.la,lo:E.geo.lo}}:{}),stw:E.stw,meldung:E.meldung,abschluss:E.abschluss,ende:E.ende,log:E.log.slice(),
  gf:E.gf?krN(E.gf).name:'',fz:E.fz.map(id=>{const f=fzN(id);return{name:f.name,funk:f.funk||'',kz:f.kz||''}}),
  kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz?fzN(v.fz).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
  von:(E.von||[]).slice(),abg:NU,erstellt:new Date().toISOString(),org:D.st.org}}
@@ -217,7 +284,7 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  .u{display:flex;gap:40px;margin-top:50px}.u div{flex:1;border-top:1px solid #000;padding-top:3px;font-size:9pt}
  .fuss{margin-top:20px;font-size:8pt;color:#666}@media print{body{margin:0}@page{margin:15mm}}</style></head><body>
  <div class="kopf"><div><div style="font-size:10pt">${h(s.org)}</div><h1>Einsatzbericht</h1></div><div style="text-align:right"><b style="font-size:14pt">Nr. ${h(s.nr)}</b><br>${fd(s.alarm)}</div></div>
- <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
+ <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${gOk(s.geo)?zl('GPS-Koordinaten',gT(s.geo)+' (WGS84)'):''}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
  <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
  <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
  <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
@@ -247,7 +314,7 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const B=W-2*M;
  T(M,y+9,s.org||'',9);T(M,y+31,'Einsatzbericht',19,1);const nr='Nr. '+(s.nr||'');T(W-M-mw(nr,14,1),y+13,nr,14,1);const dt=fd(s.alarm);T(W-M-mw(dt,9),y+29,dt,9);
  y+=40;L(M,y,W-M,y,3,ROT);y+=6;
- H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
+ H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],...(gOk(s.geo)?[['GPS-Koordinaten',gT(s.geo)+' (WGS84)']]:[]),['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
  H2('Lage / Meldung der Alarmierung');box(s.meldung);
  H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
  H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)grp(s).forEach(g=>{if(g.t){need(g.kr.length?54:34);y+=6;T(M,y+11,g.t,10.5,1);const z=(g.u?g.u+'  ':'')+`(${g.kr.length})`;T(M+mw(g.t,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16}
@@ -266,7 +333,7 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const xr=b.length;b+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${o.length+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
  const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;return u}
 const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.pdf`;
-const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
+const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}${gOk(s.geo)?'\nGPS: '+gT(s.geo):''}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
   ${g.t?g.t+': ':''}${g.kr.map(k=>k.name).join('; ')||'–'}`).join(''):' –'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
 function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
  $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">PDF sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
@@ -422,7 +489,7 @@ async function jSync(at,P,mrg,out,fremd){for(let v=0;v<4;v++){let it=null,j={};
 async function stSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.stamm)}`,stMrg,stOut,j=>{if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return{n:x[0]+x[1],fremd:1}}});
  return a.fremd?(a.n?`, ${a.n} neue Stammdaten (Datei nur gelesen)`:''):a.hoch?', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:''):a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:''}
 // Einsatzarchiv auf allen Geräten: gemeinsame Datei im Berichte-Ordner; Einträge sind unveränderlich (Schlüssel id), Löschen als Löschvermerk (arX)
-const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch'];
+const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch','geo'];
 // Ablage: PDFs im Berichte-Ordner; Archiv und Sicherungen im App-Daten-Ordner der Stammdaten-Datei (sonst der Zugangs-Datei, sonst <ziel>/App-Daten)
 const DAT=()=>{for(const k of['stamm','zug']){const m=/^(.*\/App-Daten(?:\/.*)?)\/(stammdaten|zugaenge)\.json$/.exec(D.sp[k]||'');if(m)return m[1]}return(D.sp.ziel||'').replace(/\/+$/,'')+'/App-Daten'},arPf=()=>DAT()+'/einsatzarchiv.json';
 function abl(){sp()}// Stamm-/Zugangsdatei hängen nicht mehr am Berichtsordner
