@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Einsatzdoku"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#e30613">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Einsatzdokumentation</title>
 <style>
 /* Gestaltung angelehnt an die App „Meine DLRG“: rote Titelleiste, weiße Karten, Kacheln mit farbigen Symbolkreisen, blaue Überschriften */
@@ -62,7 +62,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='20 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='21 · 05.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
