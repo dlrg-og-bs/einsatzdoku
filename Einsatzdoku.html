@@ -71,7 +71,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='23 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='24 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -112,11 +112,11 @@ const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const OF=['str','stadt','zus'],adr=E=>[E.str,E.stadt].map(x=>(x||'').trim()).filter(Boolean).join(', '),oZ=E=>[adr(E),(E.zus||'').trim()].filter(Boolean).join(' – '),
  gOk=g=>!!g&&[g.la,g.lo].every(v=>typeof v=='number'&&isFinite(v))&&Math.abs(g.la)<=85&&Math.abs(g.lo)<=180,gT=g=>gOk(g)?g.la.toFixed(5)+', '+g.lo.toFixed(5):'';
 // Qualifikationen: feste Kürzel als Kästchen. Gespeichert bleibt der Text „GF, BF, …“ (verträglich mit älteren Geräten und der Stammdaten-Datei);
-// Kürzel oder ausgeschriebene Namen im Text werden erkannt, alles andere ist „Sonstiges“. GF-Berechtigung = Kürzel GF.
+// Kürzel oder ausgeschriebene Namen im Text werden erkannt, alles andere ist „Sonstiges“. Einheitsführer = Kürzel GF oder SF.
 const QL=[['GF','Gruppenführer'],['SF','Staffelführer'],['SRT','Strömungsretter Techniker'],['SR2','Strömungsretter 2'],['SR1','Strömungsretter 1'],['BF','Bootsführer'],['WR','Wasserretter']];
 function qP(s){const c=new Set,r=[],f=t=>{t=t.trim().toLowerCase();const q=QL.find(([k,n])=>k.toLowerCase()==t.replace(/\s+/g,'')||n.toLowerCase()==t);return q&&q[0]};
  String(s||'').split(/[,;\/+]/).map(t=>t.trim()).filter(Boolean).forEach(t=>{const a=f(t);if(a)return c.add(a);const w=t.split(/\s+/).map(f);if(w.every(Boolean))w.forEach(x=>c.add(x));else r.push(t)});return{c,r:r.join(', ')}}
-const qS=(c,r)=>[...QL.map(q=>q[0]).filter(k=>c.has(k)),(r||'').trim()].filter(Boolean).join(', '),isGF=k=>!!k&&qP(k.quali).c.has('GF');
+const qS=(c,r)=>[...QL.map(q=>q[0]).filter(k=>c.has(k)),(r||'').trim()].filter(Boolean).join(', '),isEF=k=>{if(!k)return!1;const c=qP(k.quali).c;return c.has('GF')||c.has('SF')};
 const IDR=/^[\w-]{1,40}$/,arOk=e=>e&&IDR.test(e.id)&&Array.isArray(e.kr)&&Array.isArray(e.fz)&&Array.isArray(e.log);
 function saub(){const fx=L=>(L||[]).forEach(x=>{if(!IDR.test(x.id))x.id=uid()});fx(D.st.kr);fx(D.st.fz);D.ar=(D.ar||[]).filter(arOk);D.ar.forEach(a=>{if('geo'in a&&!gOk(a.geo))delete a.geo});if(D.e&&!gOk(D.e.geo))D.e.geo=null;
  if(D.e&&(!IDR.test(D.e.id)||Object.keys(D.e.kr||{}).some(k=>!IDR.test(k))||(D.e.fz||[]).some(k=>!IDR.test(k))))D.e=null}
@@ -126,8 +126,10 @@ const fz=v=>v?new Date(v).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-d
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
 let V='h';
 const neu=()=>({id:uid(),nr:'',alarm:jetzt(),ort:'',str:'',stadt:'',zus:'',geo:null,stw:'',meldung:'',gf:'',kr:{},fz:[],log:[],abschluss:'',ende:''});
-// Neuer Einsatz: angemeldete Person als Gruppenführer vorbelegen, wenn sie in den Stammdaten steht
-const neuE=()=>{const e=neu(),k=KR().find(k=>k.name.toLowerCase()==NU.toLowerCase());if(k){e.gf=k.id;e.kr[k.id]={fz:''}}return e};
+// Neuer Einsatz: angemeldete Person als Einheitsführer vorbelegen, wenn sie in den Stammdaten steht und GF oder SF hat
+// (Name unabhängig von Reihenfolge und Komma: „Muster, Max“ = „Max Muster“)
+const nK=s=>String(s||'').toLowerCase().split(/[\s,]+/).filter(Boolean).sort().join(' '),
+ neuE=()=>{const e=neu(),k=NU&&KR().find(k=>nK(k.name)==nK(NU));if(k&&isEF(k)){e.gf=k.id;e.kr[k.id]={fz:''}}return e};
 
 // ---- Navigation ----
 // Symbole (24er-Raster, Strich)
@@ -168,7 +170,7 @@ function rE(){
    <input data-f="zus" value="${h(E.zus)}" placeholder="Zusatz: Gewässer, Abschnitt, Zufahrt …" style="margin-top:8px">
    <div class="zl" style="margin-top:8px"><button class="b s" onclick="kAuf()">Karte / Stecknadel</button><button class="b s" onclick="gps()" title="eigenen Standort übernehmen">GPS-Standort</button><span id="ogeo" class="hin" style="flex:1"></span></div></div>
   <div><label>Einsatzstichwort</label><input data-f="stw" value="${h(E.stw)}" placeholder="z. B. Person im Wasser"></div>
-  <div class="req"><label>Gruppenführer</label><select onchange="gfW(this)"><option value="">– wählen –</option>${[[1,'Gruppenführer (GF)'],[0,'Andere (ohne GF-Qualifikation)']].map(([j,t])=>{const a=KR().filter(k=>isGF(k)==!!j);return a.length?`<optgroup label="${t}">${a.map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>${E.gf&&!isGF(krN(E.gf))?'<div class="hin" style="color:var(--rot);margin-top:4px">ohne GF-Qualifikation</div>':''}</div>
+  <div class="req"><label>Einheitsführer</label><select onchange="gfW(this)"><option value="">– wählen –</option>${KR().filter(k=>isEF(k)||k.id==E.gf).map(k=>`<option value="${k.id}" ${E.gf==k.id?'selected':''}>${h(k.name)} (${[...qP(k.quali).c].filter(c=>c=='GF'||c=='SF').join(', ')||'ohne GF/SF'})</option>`).join('')}</select>${E.gf&&!isEF(krN(E.gf))?'<div class="hin" style="color:var(--rot);margin-top:4px">ohne GF-/SF-Qualifikation</div>':KR().some(isEF)?'':'<div class="hin" style="color:var(--rot);margin-top:4px">Keine Einsatzkraft mit GF oder SF – unter „Kräfte &amp; Fahrzeuge“ anhaken</div>'}</div>':''}</div>
   <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
  </div></div>
 
@@ -178,7 +180,7 @@ function rE(){
 
  <div class="k"><h2>Einsatzkräfte im Dienst <small>${krA.length} Kräfte – antippen zum Wählen</small></h2>
   <input id="ks" placeholder="Suchen …" oninput="kf(this.value)" style="margin-bottom:8px">
-  ${KR().length?`<div class="kac" id="kac">${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Gruppenführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
+  ${KR().length?`<div class="kac" id="kac">${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Einheitsführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
   ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><div class="hin">Fahrzeug antippen zum Zuordnen, nochmals antippen zum Lösen.</div>${krA.map(id=>`<div class="bes"><span>${h(krN(id).name)}</span><div class="zl">${E.fz.map(f=>`<button class="chip ${E.kr[id].fz==f?'an':''}" onclick="bFz('${id}','${f}')">${h(fzN(f).name)}</button>`).join('')}</div></div>`).join('')}`:''}
  </div>
 
@@ -197,11 +199,10 @@ function rE(){
  <div class="ab"><button class="b" onclick="if(confirm('Laufenden Einsatz verwerfen? Alle Eingaben gehen verloren.')){D.e=null;sp();V='h';r()}">Verwerfen</button><button class="b" onclick="vorschau()">Vorschau</button><button class="b p" onclick="abschl()">Einsatz abschließen</button></div>`;
  document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;if(OF.includes(el.dataset.f)){D.e.ort=oZ(D.e);oSt()}sp()}));oSt();
 }
-function gfW(el){const v=typeof el=='string'?el:el.value,k=v&&KR().find(x=>x.id==v);
- if(k&&!isGF(k)&&!confirm(`${k.name} hat keine GF-Qualifikation.\n\nTrotzdem als Gruppenführer eintragen?`)){if(el.value!=null)el.value=D.e.gf||'';return}D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
+function gfW(el){const v=typeof el=='string'?el:el.value;D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
 function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
 function bFz(k,f){const e=D.e.kr[k];if(!e)return;e.fz=e.fz==f?'':f;sp();const y=scrollY,q=$('#ks').value;rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
-function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Gruppenführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
+function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Einheitsführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function kf(q){q=q.toLowerCase();document.querySelectorAll('#kac .ka').forEach(b=>b.style.display=b.dataset.n.includes(q)?'':'none')}
 function lg(t){const i=$('#lt');t=t||i.value.trim();if(!t)return;D.e.log.push({t:new Date().toISOString(),txt:t});LE=-1;sp();lgR()}
 // Lagemeldung bearbeiten: LE = Index in Bearbeitung; nach dem Speichern zeitlich sortieren, Korrektur markieren (k)
@@ -271,7 +272,7 @@ function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,...(gOk(E.geo)?{
  gf:E.gf?krN(E.gf).name:'',fz:E.fz.map(id=>{const f=fzN(id);return{name:f.name,funk:f.funk||'',kz:f.kz||''}}),
  kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz?fzN(v.fz).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
  von:(E.von||[]).slice(),abg:NU,erstellt:new Date().toISOString(),org:D.st.org}}
-function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E.ort.trim())f.push('Einsatzort');if(!E.gf)f.push('Gruppenführer');if(!E.abschluss.trim())f.push('Abschlussmeldung');
+function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E.ort.trim())f.push('Einsatzort');if(!E.gf)f.push('Einheitsführer');if(!E.abschluss.trim())f.push('Abschlussmeldung');
  if(f.length)return alert('Bitte noch ausfüllen:\n• '+f.join('\n• '));
  if(!Object.keys(E.kr).length&&!confirm('Es sind keine Einsatzkräfte gewählt. Trotzdem abschließen?'))return;
  if(!E.ende)E.ende=jetzt();
@@ -292,13 +293,13 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  .u{display:flex;gap:40px;margin-top:50px}.u div{flex:1;border-top:1px solid #000;padding-top:3px;font-size:9pt}
  .fuss{margin-top:20px;font-size:8pt;color:#666}@media print{body{margin:0}@page{margin:15mm}}</style></head><body>
  <div class="kopf"><div><div style="font-size:10pt">${h(s.org)}</div><h1>Einsatzbericht</h1></div><div style="text-align:right"><b style="font-size:14pt">Nr. ${h(s.nr)}</b><br>${fd(s.alarm)}</div></div>
- <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${gOk(s.geo)?zl('GPS-Koordinaten',gT(s.geo)+' (WGS84)'):''}${zl('Einsatzstichwort',h(s.stw))}${zl('Gruppenführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
+ <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${gOk(s.geo)?zl('GPS-Koordinaten',gT(s.geo)+' (WGS84)'):''}${zl('Einsatzstichwort',h(s.stw))}${zl('Einheitsführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
  <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
  <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
- <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Gruppenführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
+ <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Einheitsführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
  ${s.log.length?`<h2>Einsatzverlauf</h2><table class="t"><tr><th style="width:110px">Zeit</th><th>Meldung</th></tr>${s.log.map(l=>`<tr><td>${new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${h(l.txt)}${l.k?' <span style="color:#666;font-size:9pt">(nachträglich korrigiert)</span>':''}</td></tr>`).join('')}</table>`:''}
  <h2>Abschlussmeldung</h2><div class="box">${nl(s.abschluss)||'–'}</div>
- <div class="u"><div>Ort, Datum</div><div>Unterschrift Gruppenführer (${h(s.gf)})</div></div>
+ <div class="u"><div>Ort, Datum</div><div>Unterschrift Einheitsführer (${h(s.gf)})</div></div>
  <div class="fuss">Erstellt am ${fd(s.erstellt)} mit Einsatzdoku · Enthält personenbezogene Daten – vertraulich behandeln.</div></body></html>`}
 // ---- PDF-Bericht ohne Bibliothek: Standardschrift Helvetica (WinAnsi), Zeilenumbruch über Canvas-Messung (Helvetica/Arial sind maßgleich) ----
 function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canvas').getContext('2d'),ROT='0.89 0.02 0.07';
@@ -322,14 +323,14 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const B=W-2*M;
  T(M,y+9,s.org||'',9);T(M,y+31,'Einsatzbericht',19,1);const nr='Nr. '+(s.nr||'');T(W-M-mw(nr,14,1),y+13,nr,14,1);const dt=fd(s.alarm);T(W-M-mw(dt,9),y+29,dt,9);
  y+=40;L(M,y,W-M,y,3,ROT);y+=6;
- H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],...(gOk(s.geo)?[['GPS-Koordinaten',gT(s.geo)+' (WGS84)']]:[]),['Einsatzstichwort',s.stw||'–'],['Gruppenführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
+ H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],...(gOk(s.geo)?[['GPS-Koordinaten',gT(s.geo)+' (WGS84)']]:[]),['Einsatzstichwort',s.stw||'–'],['Einheitsführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
  H2('Lage / Meldung der Alarmierung');box(s.meldung);
  H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
  H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)grp(s).forEach(g=>{if(g.t){need(g.kr.length?54:34);y+=6;T(M,y+11,g.t,10.5,1);const z=(g.u?g.u+'  ':'')+`(${g.kr.length})`;T(M+mw(g.t,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16}
-  if(g.kr.length)tab([26,215,130,B-371],g.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Gruppenführer':'']),['#','Name','Qualifikation','Funktion']);else{T(M+6,y+11,'keine Kräfte zugeordnet',9,0,'0.4 0.4 0.4');y+=16}});else{need(16);T(M,y+12,'–',10);y+=16}
+  if(g.kr.length)tab([26,215,130,B-371],g.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Einheitsführer':'']),['#','Name','Qualifikation','Funktion']);else{T(M+6,y+11,'keine Kräfte zugeordnet',9,0,'0.4 0.4 0.4');y+=16}});else{need(16);T(M,y+12,'–',10);y+=16}
  if(s.log.length){H2('Einsatzverlauf');tab([85,B-85],s.log.map(l=>[new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),l.txt+(l.k?' (nachträglich korrigiert)':'')]),['Zeit','Meldung'])}
  H2('Abschlussmeldung');box(s.abschluss);
- need(70);y+=50;L(M,y,M+220,y,0.7,'0 0 0');L(W-M-220,y,W-M,y,0.7,'0 0 0');T(M,y+11,'Ort, Datum',8);T(W-M-220,y+11,'Unterschrift Gruppenführer ('+(s.gf||'')+')',8);
+ need(70);y+=50;L(M,y,M+220,y,0.7,'0 0 0');L(W-M-220,y,W-M,y,0.7,'0 0 0');T(M,y+11,'Ort, Datum',8);T(W-M-220,y+11,'Unterschrift Einheitsführer ('+(s.gf||'')+')',8);
  P.forEach((q,i)=>{pg=q;T(M,H-24,`Erstellt am ${fd(s.erstellt)} mit Einsatzdoku · Enthält personenbezogene Daten – vertraulich behandeln.`,7,0,'0.4 0.4 0.4');const sz=`Seite ${i+1} von ${P.length}`;T(W-M-mw(sz,7),H-24,sz,7,0,'0.4 0.4 0.4')});
  const o=[],add=x=>o.push(x);add('<< /Type /Catalog /Pages 2 0 R >>');add('');
  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
@@ -341,7 +342,7 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const xr=b.length;b+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${o.length+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
  const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;return u}
 const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.pdf`;
-const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}${gOk(s.geo)?'\nGPS: '+gT(s.geo):''}\nStichwort: ${s.stw||'–'}\nGruppenführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
+const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}${gOk(s.geo)?'\nGPS: '+gT(s.geo):''}\nStichwort: ${s.stw||'–'}\nEinheitsführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
   ${g.t?g.t+': ':''}${g.kr.map(k=>k.name).join('; ')||'–'}`).join(''):' –'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
 function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
  $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">PDF sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
@@ -370,7 +371,7 @@ async function mail(id){const s=arF(id),an=D.st.mail.trim(),bt='Einsatzbericht '
  s.gesendet=new Date().toISOString();sp();if(V=='a')rA()}
 
 // ---- Archiv ----
-function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2>${D.ar.length?`<table><tr><th>Nr.</th><th>Alarmierung</th><th>Ort</th><th>GF</th><th>Kräfte</th><th></th></tr>${D.ar.map(a=>`<tr><td><b>${h(a.nr)}</b></td><td>${fd(a.alarm)}</td><td>${h(a.ort)}</td><td>${h(a.gf)}</td><td>${a.kr.length}</td><td style="white-space:nowrap;text-align:right">${a.hoch?'<span class="hin" title="in SharePoint abgelegt '+fd(a.hoch)+'">☁✓</span> ':D.sp.cid?'<span class="hin" title="wartet auf Upload">☁…</span> ':''}${a.gesendet?'<span class="hin" title="versendet '+fd(a.gesendet)+'">✉✓</span> ':''}<button class="b s" onclick="zeig(arF('${a.id}'))">Öffnen</button> <button class="x" onclick="arDel('${a.id}')">🗑</button></td></tr>`).join('')}</table>`:'<div class="leer">Noch keine abgeschlossenen Einsätze.</div>'}</div>
+function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2>${D.ar.length?`<table><tr><th>Nr.</th><th>Alarmierung</th><th>Ort</th><th>EF</th><th>Kräfte</th><th></th></tr>${D.ar.map(a=>`<tr><td><b>${h(a.nr)}</b></td><td>${fd(a.alarm)}</td><td>${h(a.ort)}</td><td>${h(a.gf)}</td><td>${a.kr.length}</td><td style="white-space:nowrap;text-align:right">${a.hoch?'<span class="hin" title="in SharePoint abgelegt '+fd(a.hoch)+'">☁✓</span> ':D.sp.cid?'<span class="hin" title="wartet auf Upload">☁…</span> ':''}${a.gesendet?'<span class="hin" title="versendet '+fd(a.gesendet)+'">✉✓</span> ':''}<button class="b s" onclick="zeig(arF('${a.id}'))">Öffnen</button> <button class="x" onclick="arDel('${a.id}')">🗑</button></td></tr>`).join('')}</table>`:'<div class="leer">Noch keine abgeschlossenen Einsätze.</div>'}</div>
 `}
 function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
@@ -401,7 +402,7 @@ function rS(){const S=D.st;
  $('#m').innerHTML=`<div class="k"><h2>Allgemein</h2><div class="g">
   <div><label>Organisation (Kopf des Berichts)</label><input value="${h(S.org)}" oninput="D.st.org=this.value;D.st.ta=ZT();sp();stG()"></div>
   <div><label>E-Mail-Adresse für Einsatzberichte</label><input type="email" value="${h(S.mail)}" oninput="D.st.mail=this.value;D.st.ta=ZT();sp();stG()" placeholder="einsatz@…"></div></div></div>
- <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2><p class="hin" style="margin-top:0">Qualifikationen antippen: ${QL.map(([c,n])=>`<b>${c}</b> ${n}`).join(' · ')}. Als Gruppenführer wählbar ist, wer <b>GF</b> hat.</p>
+ <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2><p class="hin" style="margin-top:0">Qualifikationen antippen: ${QL.map(([c,n])=>`<b>${c}</b> ${n}`).join(' · ')}. Als Einheitsführer wählbar ist, wer <b>GF</b> oder <b>SF</b> hat.</p>
   <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
   <table>${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td>${qH(k)}</td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
  <div class="k"><h2>Fahrzeuge <small>${FZ().length}</small></h2>
