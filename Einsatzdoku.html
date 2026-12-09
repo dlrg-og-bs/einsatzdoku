@@ -36,6 +36,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .b.w{width:100%;font-size:17px;min-height:50px}.b:active{filter:brightness(.92)}
 .b:disabled{opacity:.45}.zl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid #c8c8c8;background:#fff;border-radius:99px;padding:7px 14px;font-size:15px;min-height:38px;color:var(--t)}.chip:active{background:#eee}
+.dlg{position:fixed;inset:0;background:#0008;z-index:12;display:flex;align-items:center;justify-content:center;padding:16px}
 .chip.q{padding:5px 11px;min-height:36px;font-size:14px}.qso{width:150px;padding:7px 10px;font-size:15px}
 .chip.an{background:var(--ok);border-color:var(--ok);color:#fff}.chip.an::before{content:"✓ "}
 .bes{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.bes>span{flex:0 0 190px;font-size:16px}
@@ -71,7 +72,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='24 · 08.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='25 · 09.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -373,7 +374,7 @@ async function mail(id){const s=arF(id),an=D.st.mail.trim(),bt='Einsatzbericht '
 // ---- Archiv ----
 function rA(){$('#m').innerHTML=`<div class="k"><h2>Abgeschlossene Einsätze</h2>${D.ar.length?`<table><tr><th>Nr.</th><th>Alarmierung</th><th>Ort</th><th>EF</th><th>Kräfte</th><th></th></tr>${D.ar.map(a=>`<tr><td><b>${h(a.nr)}</b></td><td>${fd(a.alarm)}</td><td>${h(a.ort)}</td><td>${h(a.gf)}</td><td>${a.kr.length}</td><td style="white-space:nowrap;text-align:right">${a.hoch?'<span class="hin" title="in SharePoint abgelegt '+fd(a.hoch)+'">☁✓</span> ':D.sp.cid?'<span class="hin" title="wartet auf Upload">☁…</span> ':''}${a.gesendet?'<span class="hin" title="versendet '+fd(a.gesendet)+'">✉✓</span> ':''}<button class="b s" onclick="zeig(arF('${a.id}'))">Öffnen</button> <button class="x" onclick="arDel('${a.id}')">🗑</button></td></tr>`).join('')}</table>`:'<div class="leer">Noch keine abgeschlossenen Einsätze.</div>'}</div>
 `}
-function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
+function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p style="margin-top:0">Alle Daten liegen verschlüsselt in dieser App auf diesem Gerät. Regelmäßig sichern, z. B. über „In Dateien sichern“ nach OneDrive. Sicherungen sind verschlüsselt: Einspielen geht nur in dieser App mit einem Zugang, der beim Sichern schon bestand, und dessen PIN.</p><p>Letzte Sicherung: <b>${D.st.gesichert?fd(D.st.gesichert):'noch nie'}</b></p>
  <div class="g"><button class="b w" onclick="exp()">Sicherung exportieren</button><label class="b w" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--t);font-size:17px">Sicherung einspielen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div></div>
  <div class="k"><h2>SharePoint / OneDrive</h2><p style="margin-top:0">Berichte werden nach dem Abschluss automatisch abgelegt, Stammdaten beim Start abgeholt – sobald Netz da ist und das Gerät angemeldet ist. Die Werte kommen aus der App-Registrierung (siehe Anleitung).</p>
   <div class="g" style="grid-template-columns:1fr">${[['tid','Verzeichnis-ID (Tenant-ID)','xxxxxxxx-xxxx-…'],['cid','Anwendungs-ID (Client-ID)','xxxxxxxx-xxxx-…'],['site','SharePoint-Website oder Freigabelink des Ordners (leer = eigenes OneDrive)','https://….sharepoint.com/sites/…'],['ziel','Ordner für Berichte',AO],['stamm','Gemeinsame Stammdaten-Datei (leer = kein Abgleich)',AD+'/stammdaten.json'],['zug','Gemeinsame Zugangs-Datei (leer = Zugänge nur auf diesem Gerät)',AD+'/zugaenge.json']]
@@ -384,8 +385,28 @@ function rD(){$('#m').innerHTML=rZ()+`<div class="k"><h2>Datensicherung</h2><p s
   <div class="zl">${tokG().rt?`<button class="b p" onclick="sync()">Jetzt synchronisieren</button><button class="b" onclick="if(confirm('Abmelden?')){tokS({});rD()}">Abmelden</button>`:`<button class="b p" onclick="if(!D.sp.tid||!D.sp.cid)return alert('Bitte zuerst Tenant-ID und Client-ID eintragen.');spLogin()">Bei Microsoft anmelden</button>`}</div></div>
  <p class="hin" style="text-align:center">App-Version ${VER} · Gerät ${GID}</p>`}
 function arDel(id){const a=arF(id);if(confirm(`Einsatz ${a.nr} endgültig aus dem Archiv löschen?`+(D.sp.cid?'\nEr wird auf allen Geräten gelöscht (die PDF-Datei in SharePoint bleibt).':'')+'\nDas kann nicht rückgängig gemacht werden.')){(D.arX=D.arX||[]).push({id,t:ZT()});D.ar=D.ar.filter(x=>x.id!=id);sp();stG();r()}}
-function exp(){datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',JSON.stringify(D,null,1),'application/json').then(ok=>{if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}})}
-function imp(i){const f=i.files[0];if(!f)return;f.text().then(t=>{const j=JSON.parse(t);
+// Sicherungen verschlüsselt: Zufallsschlüssel (AES-GCM 256) für den Datenstand, dieser mit dem öffentlichen Schlüssel jedes Zugangs
+// verschlüsselt (Liste k, ohne Namen). Einspielen: PIN des angemeldeten Zugangs → privater Schlüssel → passenden Eintrag in k suchen.
+// Wer beim Sichern noch keinen Zugang hatte, kann diese Sicherung nicht öffnen. Alte unverschlüsselte Sicherungen bleiben einspielbar.
+async function sichV(){const L=NA().filter(u=>u.k);if(!L.length)throw new Error('kein Zugang mit Schlüssel vorhanden');
+ const bk=await CS.generateKey({name:'AES-GCM',length:256},true,['encrypt']),raw=await CS.exportKey('raw',bk);
+ return JSON.stringify({app:'einsatzdoku',art:'sicherung',v:2,erstellt:new Date().toISOString(),hinweis:'Verschlüsselte Sicherung der Einsatzdokumentation. Einspielen nur in der App mit Zugang und PIN.',
+  k:await Promise.all(L.map(async u=>b64(await CS.encrypt(RSA,await CS.importKey('spki',ub64(u.k),RSA,false,['encrypt']),raw)))),d:await ver(bk,TE.encode(JSON.stringify(D)))})}
+// PIN-Abfrage im eigenen Fenster (Eingabe verdeckt); Ergebnis: Text oder null
+function pinD(t){return new Promise(res=>{const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="k" style="width:100%;max-width:420px;margin:0"><h2>${h(t)}</h2>${zIn('pdp','PIN / Passwort von '+h(NU),'password','current-password')}<div class="zl" style="justify-content:flex-end;margin-top:12px"><button class="b" id="pdx">Abbrechen</button><button class="b p" id="pdo">Weiter</button></div></div>`;
+ document.body.append(d);const i=d.querySelector('#pdp'),fin=v=>{d.remove();res(v)};d.querySelector('#pdx').onclick=()=>fin(null);d.querySelector('#pdo').onclick=()=>fin(i.value);
+ i.onkeydown=e=>{if(e.key=='Enter')fin(i.value);if(e.key=='Escape')fin(null)};setTimeout(()=>i.focus(),50)})}
+async function sichE(j){const u=NA().find(x=>x.n==NU);if(!u||!u.k)throw new Error('Dein Zugang hat noch keinen Schlüssel – bitte einmal ab- und wieder anmelden.');
+ const p=await pinD('Verschlüsselte Sicherung öffnen');if(p==null)return null;let x;try{x=await nOpen(u,p)}catch(e){throw new Error('PIN / Passwort falsch.')}
+ const pk=await CS.importKey('pkcs8',x,RSA,false,['decrypt']);
+ for(const w of Array.isArray(j.k)?j.k:[]){let raw;try{raw=await CS.decrypt(RSA,pk,ub64(w))}catch(e){continue}
+  try{return JSON.parse(TDE.decode(await ent(await CS.importKey('raw',raw,'AES-GCM',false,['decrypt']),j.d)))}catch(e){throw new Error('Die Sicherung ist beschädigt oder wurde verändert.')}}
+ throw new Error('Diese Sicherung ist nicht für deinen Zugang verschlüsselt (Zugang beim Sichern noch nicht vorhanden?). Bitte mit einem anderen Zugang einspielen.')}
+async function exp(){try{const ok=await datei('Einsatzdoku_Sicherung_'+jetzt().slice(0,10)+'.json',await sichV(),'application/json');if(ok){D.st.gesichert=new Date().toISOString();sp();rD()}}
+ catch(e){alert('Sicherung fehlgeschlagen: '+e.message)}}
+function imp(i){const f=i.files[0];if(!f)return;f.text().then(async t=>{let j=JSON.parse(t);
+ if(j&&j.app=='einsatzdoku'&&j.art=='sicherung'){j=await sichE(j);if(!j)return}
  if(j.st&&j.ar){if(!confirm('Sicherung einspielen? Die aktuellen Daten auf diesem Gerät werden ersetzt.'))return;dIni(j);sp();r();toast('Sicherung eingespielt');return}
  const x=stImp(j);if(x){sp();r();toast(`${x[0]} Kräfte und ${x[1]} Fahrzeuge übernommen`);return}
  alert('Unbekanntes Dateiformat.')}).catch(e=>alert('Datei konnte nicht gelesen werden: '+e.message));i.value=''}
@@ -525,7 +546,7 @@ async function sync(still){if(!D||!DK||!D.sp.cid||!D.sp.tid||SY)return;if(!navig
   if(D.sp.stamm){sch=`Abgleich der Stammdaten-Datei „${D.sp.stamm}“`;m=await stSync(at,d)}
   if(D.sp.zug){sch=`Abgleich der Zugangs-Datei „${D.sp.zug}“`;m+=await zSync(at,d)}
   sch=`Abgleich des Einsatzarchivs „${arPf()}“`;m+=await arSync(at,d);
-  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(DAT()+'/Sicherung/Einsatzdoku_Sicherung_'+GID+'.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});D.st.gesichert=new Date().toISOString()}
+  if(D.sp.sich){sch='Ablegen der Sicherung';await gf(at,`${d}/root:/${pf(DAT()+'/Sicherung/Einsatzdoku_Sicherung_'+GID+'.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:await sichV()});D.st.gesichert=new Date().toISOString()}
   set('erfolgreich'+(n?`, ${n} Bericht${n>1?'e':''} abgelegt`:'')+m);if(!still||n||m)toast('SharePoint: '+D.sp.msg)}
  catch(e){set(`Fehler beim ${sch}: ${e.message}`);if(!still)toast('SharePoint: '+D.sp.msg)}
  finally{SY=0;if(V=='h'||V=='a'||V=='d'&&!document.activeElement.matches('input'))r()}}
