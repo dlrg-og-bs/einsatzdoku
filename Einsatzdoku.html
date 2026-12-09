@@ -39,7 +39,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .dlg{position:fixed;inset:0;background:#0008;z-index:12;display:flex;align-items:center;justify-content:center;padding:16px}
 .chip.q{padding:5px 11px;min-height:36px;font-size:14px}.qso{width:150px;padding:7px 10px;font-size:15px}
 .chip.an{background:var(--ok);border-color:var(--ok);color:#fff}.chip.an::before{content:"✓ "}
-.bes{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.bes>span{flex:0 0 190px;font-size:16px}
+.bes{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.bz{flex:1;display:grid;gap:6px}.bz small.hin{min-width:62px}.chip small{opacity:.8}.chip.voll{opacity:.45}.bes>span{flex:0 0 190px;font-size:16px}
 .kac{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
 .ka{border:1.5px solid #e0e0e0;background:#fff;border-radius:12px;padding:11px 13px;text-align:left;min-height:58px;color:var(--t)}
 .ka b{display:block;font-size:16px;font-weight:500}.ka span{font-size:13px;color:var(--m)}
@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div id="toast"></div><div id="druck"></div>
 <script>
 // ---- Speicher ----
-const VER='25 · 09.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
+const VER='26 · 09.12.2026';// bei jeder Veröffentlichung mit der Cache-Version in sw.js hochzählen
 const K='einsatzdoku_v1',$=s=>document.querySelector(s);// K: alter, unverschlüsselter Speicher (wird beim ersten Anmelden übernommen und gelöscht)
 let LS;try{LS=localStorage;LS.getItem(K)}catch(e){LS=null}
 let D=null;
@@ -83,6 +83,7 @@ function dIni(d){D=d||{st:{org:'DLRG OG Braunschweig e.V.',mail:'',kr:[],fz:[]},
  // einmalig: bisherige Ablagepfade auf die Vorgabe umstellen (Einsatzdokumentation bzw. …/Berichte; alte Standardpfade nur bei noch nicht verbundenen Geräten)
  if(!D.sp.abl20){const z=(D.sp.ziel||'').replace(/\/+$/,''),al=[A15,AO,AB,'Einsatzdoku/Berichte'];if(z==AO||z==A15||z==AB||z=='Einsatzdoku/Berichte'&&!D.sp.cid&&!D.sp.abl15){if(z!=AO){D.sp.ziel=AO;D.sp.neuOrt=1}
   ['stammdaten.json','zugaenge.json'].forEach((n,i)=>{const k=i?'zug':'stamm';if(['Einsatzdoku/'+n,AT+'/'+n,...al.map(x=>x+'/App-Daten/'+n)].includes(D.sp[k]))D.sp[k]=AD+'/'+n})}D.sp.abl20=1}
+ if(D.e)Object.values(D.e.kr||{}).forEach(k=>{if(k.fz&&isB(D.st.fz.find(f=>f.id==k.fz))){k.bt=k.bt||k.fz;k.fz=''}});
  if(D.e&&D.e.str==null)Object.assign(D.e,{str:'',stadt:'',zus:D.e.ort||'',geo:null});// bisheriger Freitext-Einsatzort wird Zusatz
  saub()}
 
@@ -157,6 +158,9 @@ function rH(){const E=D.e,o=D.st.org.replace(/ e\.\s?V\.?$/,''),m=o.match(/^(DLR
 
 // ---- Einsatz ----
 const KR=()=>D.st.kr.filter(k=>!k.del),FZ=()=>D.st.fz.filter(f=>!f.del),ZT=()=>new Date().toISOString();
+// Fahrzeuge und Einsatzmittel: art 'b' = Boot (im Einsatz getrennt, Besatzung zusätzlich zum Fahrzeug); pl = Sitzplätze bzw. max. Besatzung ('' = keine Grenze)
+const isB=f=>!!f&&f.art=='b',FV=()=>FZ().filter(f=>!isB(f)),BO=()=>FZ().filter(isB),plN=f=>Math.max(0,parseInt(f&&f.pl)||0),
+ bel=(E,id)=>Object.values(E.kr).filter(k=>k.fz==id||k.bt==id).length,plT=(f,n)=>plN(f)?n+'/'+plN(f):'';
 const krN=id=>D.st.kr.find(k=>k.id==id)||{name:'(gelöscht)'},fzN=id=>D.st.fz.find(f=>f.id==id)||{name:'(gelöscht)'};
 function rE(){
  const E=D.e;
@@ -175,14 +179,15 @@ function rE(){
   <div style="grid-column:1/-1"><label>Lage / Meldung der Alarmierung</label><textarea data-f="meldung" placeholder="Wortlaut der Alarmierung, Lage beim Eintreffen …">${h(E.meldung)}</textarea></div>
  </div></div>
 
- <div class="k"><h2>Fahrzeuge <small>${E.fz.length} gewählt – antippen zum Wählen</small></h2>
-  ${FZ().length?`<div class="kac">${FZ().map(f=>`<button class="ka ${E.fz.includes(f.id)?'an':''}" onclick="tFz('${f.id}')"><b>${h(f.name)}</b><span>${h([f.funk,f.kz].filter(Boolean).join(' · '))||'&nbsp;'}</span></button>`).join('')}</div>`:'<div class="leer">Keine Fahrzeuge in den Stammdaten.</div>'}
+ <div class="k"><h2>Fahrzeuge <small>${E.fz.filter(id=>!isB(fzN(id))).length} gewählt – antippen zum Wählen</small></h2>
+  ${FV().length?`<div class="kac">${FV().map(f=>mK(E,f)).join('')}</div>`:'<div class="leer">Keine Fahrzeuge in den Stammdaten.</div>'}
  </div>
+ ${BO().length?`<div class="k"><h2>Einsatzmittel (Boote) <small>${E.fz.filter(id=>isB(fzN(id))).length} eingesetzt – antippen zum Wählen</small></h2><div class="kac">${BO().map(f=>mK(E,f)).join('')}</div></div>`:''}
 
  <div class="k"><h2>Einsatzkräfte im Dienst <small>${krA.length} Kräfte – antippen zum Wählen</small></h2>
   <input id="ks" placeholder="Suchen …" oninput="kf(this.value)" style="margin-bottom:8px">
   ${KR().length?`<div class="kac" id="kac">${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<button class="ka ${E.kr[k.id]?'an':''} ${E.gf==k.id?'gf':''}" data-n="${h(k.name.toLowerCase())}" onclick="tKr('${k.id}')"><b>${h(k.name)}</b><span>${h(k.quali||'')}${E.gf==k.id?(k.quali?' · ':'')+'Einheitsführer':''}&nbsp;</span></button>`).join('')}</div>`:'<div class="leer">Keine Einsatzkräfte in den Stammdaten.</div>'}
-  ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug je Kraft (optional)</small></h2><div class="hin">Fahrzeug antippen zum Zuordnen, nochmals antippen zum Lösen.</div>${krA.map(id=>`<div class="bes"><span>${h(krN(id).name)}</span><div class="zl">${E.fz.map(f=>`<button class="chip ${E.kr[id].fz==f?'an':''}" onclick="bFz('${id}','${f}')">${h(fzN(f).name)}</button>`).join('')}</div></div>`).join('')}`:''}
+  ${krA.length&&E.fz.length?`<h2 style="margin-top:16px">Besetzung <small>Fahrzeug${E.fz.some(id=>isB(fzN(id)))?' und Boot':''} je Kraft (optional)</small></h2><div class="hin">Antippen zum Zuordnen, nochmals antippen zum Lösen. Zahl = belegt/Plätze.</div>${krA.map(id=>`<div class="bes"><span>${h(krN(id).name)}</span>${bZ(E,id)}</div>`).join('')}`:''}
  </div>
 
  <div class="k"><h2>Lagemeldungen / Einsatzverlauf</h2>
@@ -201,8 +206,14 @@ function rE(){
  document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{D.e[el.dataset.f]=el.value;if(OF.includes(el.dataset.f)){D.e.ort=oZ(D.e);oSt()}sp()}));oSt();
 }
 function gfW(el){const v=typeof el=='string'?el:el.value;D.e.gf=v;if(v&&!D.e.kr[v])D.e.kr[v]={fz:''};sp();rE()}
-function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz=''});sp();rE()}
-function bFz(k,f){const e=D.e.kr[k];if(!e)return;e.fz=e.fz==f?'':f;sp();const y=scrollY,q=$('#ks').value;rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
+function tFz(id){const a=D.e.fz,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);if(i>=0)Object.values(D.e.kr).forEach(k=>{if(k.fz==id)k.fz='';if(k.bt==id)k.bt=''});sp();rEy()}
+const mK=(E,f)=>`<button class="ka ${E.fz.includes(f.id)?'an':''}" onclick="tFz('${f.id}')"><b>${h(f.name)}</b><span>${h([f.funk,f.kz,plN(f)?(E.fz.includes(f.id)?bel(E,f.id)+' von ':'')+plN(f)+(isB(f)?' Besatzung':' Sitzplätze'):''].filter(Boolean).join(' · '))||'&nbsp;'}</span></button>`;
+// Besetzung einer Kraft: Zeile Fahrzeug, bei eingesetzten Booten zusätzlich Zeile Boot; volle Fahrzeuge/Boote blass
+function bZ(E,id){const e=E.kr[id],V=E.fz.filter(f=>!isB(fzN(f))),Bo=E.fz.filter(f=>isB(fzN(f))),c=(f,an)=>{const o=fzN(f),n=bel(E,f);
+  return`<button class="chip ${an?'an':''} ${plN(o)&&n>=plN(o)&&!an?'voll':''}" onclick="bFz('${id}','${f}')">${h(o.name)}${plN(o)?` <small>${plT(o,n)}</small>`:''}</button>`};
+ return`<div class="bz">${V.length?`<div class="zl">${Bo.length?'<small class="hin">Fahrzeug</small>':''}${V.map(f=>c(f,e.fz==f)).join('')}</div>`:''}${Bo.length?`<div class="zl"><small class="hin">Boot</small>${Bo.map(f=>c(f,e.bt==f)).join('')}</div>`:''}</div>`}
+function bFz(k,f){const e=D.e.kr[k];if(!e)return;const o=fzN(f),x=isB(o)?'bt':'fz';
+ if(e[x]!=f&&plN(o)&&bel(D.e,f)>=plN(o))return alert(`${o.name} ist voll (${plN(o)} ${isB(o)?'Plätze Besatzung':'Sitzplätze'}).`);e[x]=e[x]==f?'':f;sp();const y=scrollY,q=$('#ks').value;rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function tKr(id){const y=scrollY,q=$('#ks').value;if(D.e.kr[id]){if(D.e.gf==id&&!confirm('Das ist der Einheitsführer. Trotzdem abwählen?'))return;delete D.e.kr[id];if(D.e.gf==id)D.e.gf=''}else D.e.kr[id]={fz:''};sp();rE();$('#ks').value=q;kf(q);scrollTo(0,y)}
 function kf(q){q=q.toLowerCase();document.querySelectorAll('#kac .ka').forEach(b=>b.style.display=b.dataset.n.includes(q)?'':'none')}
 function lg(t){const i=$('#lt');t=t||i.value.trim();if(!t)return;D.e.log.push({t:new Date().toISOString(),txt:t});LE=-1;sp();lgR()}
@@ -269,9 +280,10 @@ function kZu(){const d=$('#kd');if(d)d.remove();KA=null}
 addEventListener('resize',()=>KA&&kR());
 
 // Einsatz einfrieren: Namen übernehmen, damit das Archiv von späteren Stammdaten-Änderungen unabhängig bleibt
+const emS=f=>({name:f.name,funk:f.funk||'',kz:f.kz||'',pl:plN(f)||''});
 function snap(E){return{id:E.id,nr:E.nr,alarm:E.alarm,ort:E.ort,...(gOk(E.geo)?{geo:{la:E.geo.la,lo:E.geo.lo}}:{}),stw:E.stw,meldung:E.meldung,abschluss:E.abschluss,ende:E.ende,log:E.log.slice(),
- gf:E.gf?krN(E.gf).name:'',fz:E.fz.map(id=>{const f=fzN(id);return{name:f.name,funk:f.funk||'',kz:f.kz||''}}),
- kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz?fzN(v.fz).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
+ gf:E.gf?krN(E.gf).name:'',fz:E.fz.filter(id=>!isB(fzN(id))).map(id=>emS(fzN(id))),bt:E.fz.filter(id=>isB(fzN(id))).map(id=>emS(fzN(id))),
+ kr:Object.entries(E.kr).map(([id,v])=>({name:krN(id).name,quali:krN(id).quali||'',fz:v.fz&&!isB(fzN(v.fz))?fzN(v.fz).name:'',bt:v.bt&&isB(fzN(v.bt))?fzN(v.bt).name:'',gf:id==E.gf})).sort((a,b)=>b.gf-a.gf||a.name.localeCompare(b.name)),
  von:(E.von||[]).slice(),abg:NU,erstellt:new Date().toISOString(),org:D.st.org}}
 function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E.ort.trim())f.push('Einsatzort');if(!E.gf)f.push('Einheitsführer');if(!E.abschluss.trim())f.push('Abschlussmeldung');
  if(f.length)return alert('Bitte noch ausfüllen:\n• '+f.join('\n• '));
@@ -282,7 +294,7 @@ function abschl(){const E=D.e,f=[];if(!E.nr.trim())f.push('Einsatznummer');if(!E
 
 // ---- Dokument ----
 // Kräfte je Fahrzeug (Reihenfolge der Fahrzeuge), Rest „Ohne Fahrzeug“; ohne Fahrzeuge eine Liste ohne Überschrift
-function grp(s){const nm=new Set(s.fz.map(f=>f.name)),g=s.fz.map(f=>({t:f.name,u:[f.funk,f.kz].filter(Boolean).join(' · '),kr:s.kr.filter(k=>k.fz==f.name)})),r=s.kr.filter(k=>!nm.has(k.fz));
+function grp(s){const nm=new Set(s.fz.map(f=>f.name)),g=s.fz.map(f=>({t:f.name,u:[f.funk,f.kz].filter(Boolean).join(' · '),p:f.pl||'',kr:s.kr.filter(k=>k.fz==f.name)})),r=s.kr.filter(k=>!nm.has(k.fz));
  if(!s.fz.length)return[{t:'',kr:s.kr}];if(r.length)g.push({t:'Ohne Fahrzeug',u:'',kr:r});return g}
 function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=t=>h(t).replace(/\n/g,'<br>');
  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Einsatz ${h(s.nr)}</title><style>
@@ -297,7 +309,8 @@ function dok(s){const zl=(a,b)=>`<tr><th>${a}</th><td>${b||'–'}</td></tr>`,nl=
  <h2>Einsatzdaten</h2><table class="kv">${zl('Einsatznummer',h(s.nr))}${zl('Alarmierung',fd(s.alarm))}${zl('Einsatzende',fd(s.ende))}${zl('Einsatzort',h(s.ort))}${gOk(s.geo)?zl('GPS-Koordinaten',gT(s.geo)+' (WGS84)'):''}${zl('Einsatzstichwort',h(s.stw))}${zl('Einheitsführer',h(s.gf))}${s.von&&s.von.length?zl('Dokumentiert von',h(s.von.join(', '))):''}${s.abg?zl('Abgeschlossen von',h(s.abg)):''}</table>
  <h2>Lage / Meldung der Alarmierung</h2><div class="box">${nl(s.meldung)||'–'}</div>
  <h2>Fahrzeuge (${s.fz.length})</h2>${s.fz.length?`<table class="t"><tr><th>Fahrzeug</th><th>Funkrufname</th><th>Kennzeichen</th></tr>${s.fz.map(f=>`<tr><td>${h(f.name)}</td><td>${h(f.funk)}</td><td>${h(f.kz)}</td></tr>`).join('')}</table>`:'–'}
- <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Einheitsführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
+ <h2>Einsatzkräfte im Dienst (${s.kr.length})</h2>${s.kr.length?grp(s).map(g=>`${g.t?`<h3>${h(g.t)}${g.u?` <small>${h(g.u)}</small>`:''} <small>(${g.kr.length}${g.p?' von '+h(g.p)+' Sitzplätzen':''})</small></h3>`:''}${g.kr.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${g.kr.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Einheitsführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Kräfte zugeordnet</div>'}`).join(''):'–'}
+ ${(s.bt||[]).length?`<h2>Einsatzmittel / Boote (${s.bt.length})</h2>${s.bt.map(b=>{const c=s.kr.filter(k=>k.bt==b.name),u=[b.funk,b.kz].filter(Boolean).join(' · ');return`<h3>${h(b.name)}${u?` <small>${h(u)}</small>`:''} <small>(Besatzung ${c.length}${b.pl?' von '+h(b.pl):''})</small></h3>${c.length?`<table class="t kt"><tr><th style="width:24px">#</th><th>Name</th><th>Qualifikation</th><th>Funktion</th></tr>${c.map((k,i)=>`<tr><td>${i+1}</td><td>${h(k.name)}</td><td>${h(k.quali)}</td><td>${k.gf?'Einheitsführer':''}</td></tr>`).join('')}</table>`:'<div class="leer">keine Besatzung eingetragen</div>'}`}).join('')}`:''}
  ${s.log.length?`<h2>Einsatzverlauf</h2><table class="t"><tr><th style="width:110px">Zeit</th><th>Meldung</th></tr>${s.log.map(l=>`<tr><td>${new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${h(l.txt)}${l.k?' <span style="color:#666;font-size:9pt">(nachträglich korrigiert)</span>':''}</td></tr>`).join('')}</table>`:''}
  <h2>Abschlussmeldung</h2><div class="box">${nl(s.abschluss)||'–'}</div>
  <div class="u"><div>Ort, Datum</div><div>Unterschrift Einheitsführer (${h(s.gf)})</div></div>
@@ -327,8 +340,11 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  H2('Einsatzdaten');tab([150,B-150],[['Einsatznummer',s.nr],['Alarmierung',fd(s.alarm)],['Einsatzende',fd(s.ende)],['Einsatzort',s.ort],...(gOk(s.geo)?[['GPS-Koordinaten',gT(s.geo)+' (WGS84)']]:[]),['Einsatzstichwort',s.stw||'–'],['Einheitsführer',s.gf],...(s.von&&s.von.length?[['Dokumentiert von',s.von.join(', ')]]:[]),...(s.abg?[['Abgeschlossen von',s.abg]]:[])],null,[1,0]);
  H2('Lage / Meldung der Alarmierung');box(s.meldung);
  H2(`Fahrzeuge (${s.fz.length})`);if(s.fz.length)tab([210,150,B-360],s.fz.map(f=>[f.name,f.funk,f.kz]),['Fahrzeug','Funkrufname','Kennzeichen']);else{need(16);T(M,y+12,'–',10);y+=16}
- H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)grp(s).forEach(g=>{if(g.t){need(g.kr.length?54:34);y+=6;T(M,y+11,g.t,10.5,1);const z=(g.u?g.u+'  ':'')+`(${g.kr.length})`;T(M+mw(g.t,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16}
+ H2(`Einsatzkräfte im Dienst (${s.kr.length})`);if(s.kr.length)grp(s).forEach(g=>{if(g.t){need(g.kr.length?54:34);y+=6;T(M,y+11,g.t,10.5,1);const z=(g.u?g.u+'  ':'')+`(${g.kr.length}${g.p?' von '+g.p+' Sitzplätzen':''})`;T(M+mw(g.t,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16}
   if(g.kr.length)tab([26,215,130,B-371],g.kr.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Einheitsführer':'']),['#','Name','Qualifikation','Funktion']);else{T(M+6,y+11,'keine Kräfte zugeordnet',9,0,'0.4 0.4 0.4');y+=16}});else{need(16);T(M,y+12,'–',10);y+=16}
+ if((s.bt||[]).length){H2(`Einsatzmittel / Boote (${s.bt.length})`);s.bt.forEach(b=>{const c=s.kr.filter(k=>k.bt==b.name),z=([b.funk,b.kz].filter(Boolean).join(' · ')+`  (Besatzung ${c.length}${b.pl?' von '+b.pl:''})`).trim();
+  need(c.length?54:34);y+=6;T(M,y+11,b.name,10.5,1);T(M+mw(b.name,10.5,1)+8,y+11,z,9,0,'0.33 0.33 0.33');y+=16;
+  if(c.length)tab([26,215,130,B-371],c.map((k,i)=>[i+1+'',k.name,k.quali,k.gf?'Einheitsführer':'']),['#','Name','Qualifikation','Funktion']);else{T(M+6,y+11,'keine Besatzung eingetragen',9,0,'0.4 0.4 0.4');y+=16}})}
  if(s.log.length){H2('Einsatzverlauf');tab([85,B-85],s.log.map(l=>[new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),l.txt+(l.k?' (nachträglich korrigiert)':'')]),['Zeit','Meldung'])}
  H2('Abschlussmeldung');box(s.abschluss);
  need(70);y+=50;L(M,y,M+220,y,0.7,'0 0 0');L(W-M-220,y,W-M,y,0.7,'0 0 0');T(M,y+11,'Ort, Datum',8);T(W-M-220,y+11,'Unterschrift Einheitsführer ('+(s.gf||'')+')',8);
@@ -344,7 +360,7 @@ function pdf(s){const W=595,H=842,M=42,U=H-M-22,cv=document.createElement('canva
  const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;return u}
 const dn=s=>`Einsatzbericht_${(s.nr||'ohne-Nr').replace(/[^\w.-]+/g,'_')}_${(s.alarm||'').slice(0,10)}.pdf`;
 const txt=s=>`Einsatzbericht ${s.nr}\n\nAlarmierung: ${fd(s.alarm)}\nEinsatzende: ${fd(s.ende)}\nEinsatzort: ${s.ort}${gOk(s.geo)?'\nGPS: '+gT(s.geo):''}\nStichwort: ${s.stw||'–'}\nEinheitsführer: ${s.gf}\nFahrzeuge: ${s.fz.map(f=>f.name).join(', ')||'–'}\nEinsatzkräfte (${s.kr.length}):${s.kr.length?grp(s).map(g=>`
-  ${g.t?g.t+': ':''}${g.kr.map(k=>k.name).join('; ')||'–'}`).join(''):' –'}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
+  ${g.t?g.t+': ':''}${g.kr.map(k=>k.name).join('; ')||'–'}`).join(''):' –'}${(s.bt||[]).length?'\nBoote:'+s.bt.map(b=>`\n  ${b.name}: ${s.kr.filter(k=>k.bt==b.name).map(k=>k.name).join('; ')||'–'}`).join(''):''}\n\nLage/Alarmierung:\n${s.meldung||'–'}\n\nAbschlussmeldung:\n${s.abschluss}\n`;
 function zeig(s,vor){$('#ovt').textContent=(vor?'Vorschau – ':'')+'Einsatz '+(s.nr||'');$('#ovf').srcdoc=dok(s);
  $('#ovb').innerHTML=vor?'':`<button class="b s" onclick="druck('${s.id}')">Drucken / PDF</button><button class="b s" onclick="lad('${s.id}')">PDF sichern</button><button class="b s p" onclick="mail('${s.id}')">E-Mail</button>`;$('#ov').classList.add('on')}
 function zu(){$('#ov').classList.remove('on')}
@@ -426,16 +442,19 @@ function rS(){const S=D.st;
  <div class="k"><h2>Einsatzkräfte <small>${KR().length}</small></h2><p class="hin" style="margin-top:0">Qualifikationen antippen: ${QL.map(([c,n])=>`<b>${c}</b> ${n}`).join(' · ')}. Als Einheitsführer wählbar ist, wer <b>GF</b> oder <b>SF</b> hat.</p>
   <div class="g" style="margin-bottom:10px"><div><label>Name</label><input id="kn" placeholder="Nachname, Vorname"></div><div style="align-self:end"><button class="b p" onclick="krAdd()">Hinzufügen</button></div></div>
   <table>${KR().sort((a,b)=>a.name.localeCompare(b.name)).map(k=>`<tr><td><input value="${h(k.name)}" onchange="krSet('${k.id}','name',this.value)"></td><td>${qH(k)}</td><td style="width:1%"><button class="x" onclick="del('kr','${k.id}')">🗑</button></td></tr>`).join('')}</table></div>
- <div class="k"><h2>Fahrzeuge <small>${FZ().length}</small></h2>
-  <div class="g" style="margin-bottom:10px"><div><label>Bezeichnung</label><input id="fn" placeholder="z. B. GW WR Braunschweig"></div><div><label>Funkrufname</label><input id="ff"></div><div><label>Kennzeichen</label><input id="fk"></div><div style="align-self:end"><button class="b p" onclick="fzAdd()">Hinzufügen</button></div></div>
-  <table>${FZ().map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="k"><h2>Fahrzeuge und Einsatzmittel <small>${FV().length} Fahrzeuge · ${BO().length} Boote</small></h2>
+  <p class="hin" style="margin-top:0">Art „Boot“: im Einsatz eigener Bereich „Einsatzmittel“, die Besatzung kommt zusätzlich zum Fahrzeug. Plätze = Sitzplätze bzw. maximale Besatzung, leer = keine Grenze.</p>
+  <div class="g" style="margin-bottom:10px"><div><label>Bezeichnung</label><input id="fn" placeholder="z. B. GW WR Braunschweig"></div><div><label>Funkrufname</label><input id="ff"></div><div><label>Kennzeichen</label><input id="fk"></div><div><label>Art</label><select id="fa"><option value="">Fahrzeug</option><option value="b">Boot</option></select></div><div><label>Plätze</label><input id="fp" type="number" min="0" inputmode="numeric" placeholder="z. B. 6"></div><div style="align-self:end"><button class="b p" onclick="fzAdd()">Hinzufügen</button></div></div>
+  <table><tr><th>Bezeichnung</th><th>Funkrufname</th><th>Kennzeichen</th><th>Art</th><th>Plätze</th><th></th></tr>${[...FV(),...BO()].map(f=>`<tr>${['name','funk','kz'].map(x=>`<td><input value="${h(f[x]||'')}" onchange="fzSet('${f.id}','${x}',this.value)"></td>`).join('')}<td style="width:135px"><select onchange="fzArt('${f.id}',this.value)"><option value="">Fahrzeug</option><option value="b" ${isB(f)?'selected':''}>Boot</option></select></td><td style="width:96px"><input type="number" min="0" inputmode="numeric" value="${plN(f)||''}" placeholder="${isB(f)?'max.':'Sitze'}" onchange="fzSet('${f.id}','pl',String(Math.max(0,parseInt(this.value)||0)||''))"></td><td style="width:1%"><button class="x" onclick="del('fz','${f.id}')">🗑</button></td></tr>`).join('')}</table></div>
  <div class="k"><h2>Import</h2><p class="hin">Einsatzkräfte und Fahrzeuge aus der <code>daten.json</code> der Einheitsqualifikation übernehmen (vorhandene Namen werden übersprungen) – oder eine Sicherung dieser App einspielen.</p>
   <label class="b" style="display:inline-flex;align-items:center;color:var(--t);font-size:inherit">JSON-Datei wählen<input type="file" accept=".json" hidden onchange="imp(this)"></label></div>`}
 // Stammdaten ändern: Zeitstempel t je Eintrag; Löschen/Umbenennen hinterlässt Löschvermerk (del), damit es andere Geräte übernehmen
 function stNeu(L,o){const v=L.find(x=>x.name.toLowerCase()==o.name.toLowerCase());if(v&&!v.del)return alert(`„${o.name}“ gibt es schon.`),0;
  if(v)Object.assign(v,o,{del:0,t:ZT()});else L.push({id:uid(),...o,t:ZT()});sp();stG();return 1}
 function krAdd(){const n=$('#kn').value.trim();if(!n)return;if(stNeu(D.st.kr,{name:n,quali:''})){rS();$('#kn').focus()}}
-function fzAdd(){const n=$('#fn').value.trim();if(!n)return;if(stNeu(D.st.fz,{name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim()}))rS()}
+function fzAdd(){const n=$('#fn').value.trim();if(!n)return;if(stNeu(D.st.fz,{name:n,funk:$('#ff').value.trim(),kz:$('#fk').value.trim(),art:$('#fa').value,pl:String(Math.max(0,parseInt($('#fp').value)||0)||'')}))rS()}
+// Art ändern: Zuordnungen im laufenden Einsatz mitnehmen (Fahrzeug → Bootsbesatzung bzw. umgekehrt)
+function fzArt(id,v){fzSet(id,'art',v);if(D.e)Object.values(D.e.kr).forEach(k=>{if(v=='b'&&k.fz==id){k.bt=k.bt||id;k.fz=''}else if(v!='b'&&k.bt==id){k.fz=k.fz||id;k.bt=''}});sp();rS()}
 function stSet(t,id,k,v){const L=D.st[t],o=L.find(x=>x.id==id);v=v.trim();if(o[k]==v)return;
  if(k=='name'){if(!v||L.some(x=>x!=o&&!x.del&&x.name.toLowerCase()==v.toLowerCase())){alert(v?`„${v}“ gibt es schon.`:'Name darf nicht leer sein.');return rS()}
   const a=L.find(x=>x!=o&&x.name.toLowerCase()==o.name.toLowerCase());if(!a)L.push({id:uid(),name:o.name,del:1,t:ZT()});else Object.assign(a,{del:1,t:ZT()});
@@ -499,7 +518,7 @@ async function drv(at){if(D.sp.did)return`/drives/${D.sp.did}`;if(!D.sp.site)ret
 // Schreiben mit If-Match/eTag, damit gleichzeitige Änderungen zweier Geräte nicht verloren gehen (bei Konflikt neu lesen und mischen).
 // Ist die Datei eine daten.json der Einheitsqualifikation (personen/fahrzeugBestand), wird sie nur gelesen und nie überschrieben.
 const stOut=()=>({app:'einsatzdoku',stand:ZT(),org:D.st.org,mail:D.st.mail,ta:D.st.ta||'',
- kr:D.st.kr.map(({name,quali,t,del})=>({name,quali:quali||'',t:t||'',del:del?1:0})),fz:D.st.fz.map(({name,funk,kz,t,del})=>({name,funk:funk||'',kz:kz||'',t:t||'',del:del?1:0}))});
+ kr:D.st.kr.map(({name,quali,t,del})=>({name,quali:quali||'',t:t||'',del:del?1:0})),fz:D.st.fz.map(({name,funk,kz,art,pl,t,del})=>({name,funk:funk||'',kz:kz||'',art:art||'',pl:pl||'',t:t||'',del:del?1:0}))});
 function stMrg(j){let n=0,hoch=!j.kr;
  const m=(L,R,f)=>{const ix=new Map(L.map(x=>[x.name.toLowerCase(),x])),rs=new Set();
   (R||[]).forEach(r=>{if(!r.name)return;const k=r.name.toLowerCase(),l=ix.get(k),o={del:r.del?1:0,t:r.t||''};f.forEach(x=>o[x]=r[x]||'');rs.add(k);
@@ -507,7 +526,7 @@ function stMrg(j){let n=0,hoch=!j.kr;
    else if(o.t>(l.t||'')){if(o.del&&D.e&&(D.e.kr[l.id]||D.e.fz.includes(l.id)))return;Object.assign(l,o);n++}
    else if((l.t||'')>o.t)hoch=true});
   L.forEach(l=>{if(!rs.has(l.name.toLowerCase()))hoch=true})};
- m(D.st.kr,j.kr,['name','quali']);m(D.st.fz,j.fz,['name','funk','kz']);
+ m(D.st.kr,j.kr,['name','quali']);m(D.st.fz,j.fz,['name','funk','kz','art','pl']);
  if((j.ta||'')>(D.st.ta||'')){D.st.org=j.org;D.st.mail=j.mail;D.st.ta=j.ta;n++}else if((D.st.ta||'')>(j.ta||''))hoch=true;
  if(n)sp();return{n,hoch}}
 // JSON-Datei in SharePoint gemeinsam pflegen: lesen, mischen (mrg liefert {n,hoch}), bei Bedarf mit eTag zurückschreiben, bei Konflikt neu
@@ -521,7 +540,7 @@ async function jSync(at,P,mrg,out,fremd){for(let v=0;v<4;v++){let it=null,j={};
 async function stSync(at,d){const a=await jSync(at,`${d}/root:/${pf(D.sp.stamm)}`,stMrg,stOut,j=>{if(!j.kr&&(j.personen||j.fahrzeugBestand)){const x=stImp(j);if(x[0]||x[1])sp();return{n:x[0]+x[1],fremd:1}}});
  return a.fremd?(a.n?`, ${a.n} neue Stammdaten (Datei nur gelesen)`:''):a.hoch?', Stammdaten abgeglichen'+(a.n?` (${a.n} übernommen)`:''):a.n?`, ${a.n} Stammdaten-Änderung${a.n>1?'en':''} übernommen`:''}
 // Einsatzarchiv auf allen Geräten: gemeinsame Datei im Berichte-Ordner; Einträge sind unveränderlich (Schlüssel id), Löschen als Löschvermerk (arX)
-const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch','geo'];
+const AF=['id','nr','alarm','ort','stw','meldung','abschluss','ende','log','gf','fz','kr','von','abg','erstellt','org','hoch','geo','bt'];
 // Ablage: PDFs im Berichte-Ordner; Archiv und Sicherungen im App-Daten-Ordner der Stammdaten-Datei (sonst der Zugangs-Datei, sonst <ziel>/App-Daten)
 const DAT=()=>{for(const k of['stamm','zug']){const m=/^(.*\/App-Daten(?:\/.*)?)\/(stammdaten|zugaenge)\.json$/.exec(D.sp[k]||'');if(m)return m[1]}return(D.sp.ziel||'').replace(/\/+$/,'')+'/App-Daten'},arPf=()=>DAT()+'/einsatzarchiv.json';
 function abl(){sp()}// Stamm-/Zugangsdatei hängen nicht mehr am Berichtsordner
